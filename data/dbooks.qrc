@@ -1,0 +1,5 @@
+<RCC>
+    <qresource prefix="/dbooks">
+        <file alias="icons/dbooks.svg">icons/dbooks.svg</file>
+    </qresource>
+</RCC>

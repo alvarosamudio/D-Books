@@ -1,0 +1,22 @@
+[Desktop Entry]
+Type=Application
+Name=D-Books
+GenericName=Book library
+GenericName[es]=Biblioteca de libros
+GenericName[zh_CN]=图书馆
+GenericName[pt]=Biblioteca de livros
+GenericName[it]=Biblioteca di libri
+GenericName[fr]=Bibliothèque de livres
+Comment=Keep, organise and read books in every format
+Comment[es]=Guarda, organiza y lee libros en cualquier formato
+Comment[zh_CN]=保存、整理并阅读各种格式的图书
+Comment[pt]=Guarde, organize e leia livros em qualquer formato
+Comment[it]=Conserva, organizza e leggi libri in ogni formato
+Comment[fr]=Rangez, organisez et lisez des livres dans tous les formats
+Exec=dbooks %F
+Icon=dbooks
+Terminal=false
+Categories=Office;Viewer;Literature;Qt;
+Keywords=book;ebook;epub;pdf;mobi;azw3;fb2;comic;cbz;cbr;djvu;library;reader;
+MimeType=application/epub+zip;application/pdf;application/x-mobipocket-ebook;application/vnd.amazon.mobi8-ebook;application/x-fictionbook+xml;application/x-zip-compressed-fb2;application/vnd.comicbook+zip;application/vnd.comicbook-rar;application/x-cbr;application/x-cbz;application/x-cb7;application/x-cbt;image/vnd.djvu;application/vnd.ms-htmlhelp;text/plain;text/markdown;
+StartupWMClass=dbooks
