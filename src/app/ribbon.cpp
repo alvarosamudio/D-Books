@@ -325,6 +325,356 @@ RibbonGroup::RibbonGroup(const QString &title, QWidget *parent)
     outer->addWidget(label);
 }
 
+namespace {
+// Checked (toggle) buttons get a soft accent background so their state is
+// visible in light and dark themes, not only through the text colour.
+class RibbonToolButton : public QToolButton
+{
+public:
+    using QToolButton::QToolButton;
+
+protected:
+    void paintEvent(QPaintEvent *event) override
+    {
+        if (isChecked()) {
+            QPainter p(this);
+            p.setRenderHint(QPainter::Antialiasing);
+            // Dark theme: neutral fill so the (accent coloured) label keeps its contrast.
+            const bool dark = palette().color(QPalette::Window).lightness() < 128;
+            QColor bg = dark ? palette().color(QPalette::WindowText) : palette().color(QPalette::Highlight);
+            bg.setAlpha(dark ? 34 : 40);
+            p.setPen(QPen(palette().color(QPalette::Highlight), 1));
+            p.setBrush(bg);
+            p.drawRoundedRect(QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5), 6, 6);
+            p.end();
+            // Let the style draw it as unchecked: label and icon keep the normal
+            // text colour (full contrast); the fill and border above show the state.
+            QStylePainter sp(this);
+            QStyleOptionToolButton opt;
+            initStyleOption(&opt);
+            opt.state &= ~QStyle::State_On;
+            sp.drawComplexControl(QStyle::CC_ToolButton, opt);
+            return;
+        }
+        QToolButton::paintEvent(event);
+    }
+};
+} // namespace
+
+QToolButton *RibbonGroup::makeButton(QAction *action, bool large, QWidget *parent)
+{
+    auto *b = new RibbonToolButton(parent);
+    b->setDefaultAction(action);
+    b->setAutoRaise(true);
+    // Keyboard users reach every ribbon button with Tab.
+    b->setFocusPolicy(Qt::StrongFocus);
+    // Screen readers announce the action even on icon-only buttons.
+    auto announce = [b, action] {
+        QString name = action->text().remove(QLatin1Char('&'));
+        if (name.isEmpty())
+            name = action->toolTip();
+        b->setAccessibleName(name);
+        if (!action->toolTip().isEmpty())
+            b->setAccessibleDescription(action->toolTip());
+    };
+    announce();
+    QObject::connect(action, &QAction::changed, b, announce);
+    if (large) {
+        b->setToolButtonStyle(Qt::ToolButtonTextUnderIcon);
+        b->setIconSize(QSize(30, 30));
+        b->setMinimumWidth(58);
+        b->setFixedHeight(kRows * RowHeight + (kRows - 1));
+        // Long labels go on two lines, so groups stay narrow in every
+        // language. Re-applied when the action changes (the button copies its text).
+        auto wrap = [b, action] {
+            const QString text = action->iconText();
+            const QStringList words = text.split(QLatin1Char(' '), Qt::SkipEmptyParts);
+            const QFontMetrics fm(b->font());
+            if (words.size() < 2 || fm.horizontalAdvance(text) < 96) {
+                b->setText(text);
+                return;
+            }
+            int best = 1, bestWidth = INT_MAX;
+            for (int i = 1; i < words.size(); ++i) {
+                const int w = qMax(fm.horizontalAdvance(words.mid(0, i).join(QLatin1Char(' '))),
+                                   fm.horizontalAdvance(words.mid(i).join(QLatin1Char(' '))));
+                if (w < bestWidth) {
+                    bestWidth = w;
+                    best = i;
+                }
+            }
+            b->setText(words.mid(0, best).join(QLatin1Char(' ')) + QLatin1Char('\n')
+                       + words.mid(best).join(QLatin1Char(' ')));
+        };
+        wrap();
+        QObject::connect(action, &QAction::changed, b, wrap);
+    } else {
+        b->setToolButtonStyle(Qt::ToolButtonIconOnly);
+        b->setIconSize(QSize(18, 18));
+        b->setFixedHeight(RowHeight);
+        b->setMinimumWidth(RowHeight);
+    }
+    QString tip = action->toolTip();
+    if (!action->shortcut().isEmpty())
+        tip += QStringLiteral(" (%1)").arg(action->shortcut().toString(QKeySequence::NativeText));
+    b->setToolTip(tip);
+    if (action->menu())
+        b->setPopupMode(action->property("splitMenu").toBool() ? QToolButton::MenuButtonPopup
+                                                               : QToolButton::InstantPopup);
+    return b;
+}
+
+QToolButton *RibbonGroup::addLarge(QAction *action, int column)
+{
+    auto *b = makeButton(action, true, this);
+    // Never narrower than the label (the page scrolls instead); leave room for the menu arrow.
+    b->setMinimumWidth(qMax(b->minimumWidth(), b->sizeHint().width() + (action->menu() ? 8 : 0)));
+    m_grid->addWidget(b, 0, column, kRows, 1, Qt::AlignTop);
+    return b;
+}
+
+QToolButton *RibbonGroup::addSmall(QAction *action, int row, int column, bool withText)
+{
+    auto *b = makeButton(action, false, this);
+    if (withText) {
+        b->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+        b->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+        b->setMinimumWidth(b->sizeHint().width() + 6);
+    }
+    m_grid->addWidget(b, row, column);
+    return b;
+}
+
+void RibbonGroup::addWidget(QWidget *widget, int row, int column, int rowSpan, int columnSpan)
+{
+    widget->setParent(this);
+    if (rowSpan == 1)
+        widget->setFixedHeight(RowHeight);
+    m_grid->addWidget(widget, row, column, rowSpan, columnSpan);
+}
+
+RibbonPage::RibbonPage(QWidget *parent)
+    : QWidget(parent)
+{
+    m_layout = new QHBoxLayout(this);
+    m_layout->setContentsMargins(4, 0, 4, 0);
+    m_layout->setSpacing(0);
+    m_layout->addStretch(1);
+}
+
+RibbonGroup *RibbonPage::addGroup(const QString &title)
+{
+    const int insertAt = m_layout->count() - 1; // before stretch
+    if (insertAt > 0) {
+        auto *sep = new QFrame(this);
+        sep->setFrameShape(QFrame::VLine);
+        sep->setFrameShadow(QFrame::Plain);
+        sep->setForegroundRole(QPalette::Mid);
+        sep->setFixedWidth(1);
+        sep->setContentsMargins(0, 10, 0, 10);
+        m_layout->insertWidget(insertAt, sep);
+    }
+    auto *g = new RibbonGroup(title, this);
+    m_layout->insertWidget(m_layout->count() - 1, g);
+    return g;
+}
+
+// ---- bar ---------------------------------------------------------------------
+
+RibbonBar::RibbonBar(QWidget *parent)
+    : QWidget(parent)
+    , m_strip(new QWidget)
+    , m_tabs(new RibbonTabBar(m_strip))
+    , m_panel(new QWidget(this))
+    , m_stack(new QStackedWidget(m_panel))
+    , m_collapse(new QToolButton(m_strip))
+{
+    m_tabs->fileText = tr("File");
+    auto *layout = new QVBoxLayout(this);
+    layout->setContentsMargins(8, 4, 8, 6);
+    layout->setSpacing(2);
+
+    auto *tabsRow = new QHBoxLayout(m_strip);
+    tabsRow->setContentsMargins(0, 0, 0, 0);
+    tabsRow->setSpacing(2);
+    tabsRow->addWidget(m_tabs);
+    m_collapse->setAutoRaise(true);
+    m_collapse->setArrowType(Qt::UpArrow);
+    m_collapse->setFixedSize(28, 28);
+    m_collapse->setFocusPolicy(Qt::StrongFocus);
+    m_collapse->setToolTip(tr("Collapse the ribbon (Ctrl+F1)"));
+    m_collapse->setAccessibleName(m_collapse->toolTip());
+    tabsRow->addWidget(m_collapse);
+    m_strip->setFixedHeight(36);
+    m_strip->setAttribute(Qt::WA_TranslucentBackground);
+
+    auto *pl = new QVBoxLayout(m_panel);
+    pl->setContentsMargins(4, 4, 4, 2);
+    auto *scroll = new HorizontalScrollArea(m_panel);
+    scroll->setWidget(m_stack);
+    scroll->setWidgetResizable(true);
+    scroll->setFrameShape(QFrame::NoFrame);
+    scroll->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAsNeeded);
+    scroll->setFixedHeight(kRows * RibbonGroup::RowHeight + 2 + 30);
+    scroll->viewport()->setAutoFillBackground(false);
+    scroll->setAutoFillBackground(false);
+    m_stack->setAutoFillBackground(false);
+    pl->addWidget(scroll);
+    layout->addWidget(m_panel);
+
+    connect(m_tabs, &RibbonTabBar::fileClicked, this, &RibbonBar::fileTabClicked);
+    connect(m_tabs, &RibbonTabBar::tabClicked, this, [this](int page) {
+        setCurrentPage(page);
+        if (m_collapsed)
+            setCollapsed(false);
+    });
+    connect(m_tabs, &RibbonTabBar::tabDoubleClicked, this, [this](int) { setCollapsed(!m_collapsed); });
+    connect(m_collapse, &QToolButton::clicked, this, [this] { setCollapsed(!m_collapsed); });
+    auto *toggle = new QAction(this);
+    toggle->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_F1));
+    toggle->setShortcutContext(Qt::WindowShortcut);
+    connect(toggle, &QAction::triggered, this, [this] { setCollapsed(!m_collapsed); });
+    addAction(toggle);
+    connect(DGuiApplicationHelper::instance(), &DGuiApplicationHelper::themeTypeChanged, this, [this] {
+        update();
+        m_tabs->update();
+    });
+}
+
+void RibbonBar::setAccent(const QColor &accent)
+{
+    m_tabs->accent = accent;
+    m_tabs->update();
+}
+
+void RibbonBar::setFileTabVisible(bool visible)
+{
+    m_tabs->fileText = visible ? tr("File") : QString();
+    m_tabs->updateGeometry();
+    m_tabs->polishNames();
+    m_tabs->update();
+}
+
+void RibbonBar::setFileTabText(const QString &text)
+{
+    m_tabs->fileText = text;
+    m_tabs->updateGeometry();
+    m_tabs->polishNames();
+    m_tabs->update();
+}
+
+RibbonPage *RibbonBar::addPage(const QString &title)
+{
+    auto *page = new RibbonPage(m_stack);
+    m_stack->addWidget(page);
+    m_tabs->titles << title;
+    m_tabs->updateGeometry();
+    m_tabs->polishNames();
+    m_tabs->update();
+    return page;
+}
+
+int RibbonBar::currentPage() const
+{
+    return m_stack->currentIndex();
+}
+
+void RibbonBar::setCurrentPage(int index)
+{
+    if (index < 0 || index >= m_stack->count())
+        return;
+    m_stack->setCurrentIndex(index);
+    m_tabs->current = index;
+    m_tabs->focusTab = index;
+    m_tabs->polishNames();
+    m_tabs->update();
+}
+
+void RibbonBar::setCollapsed(bool collapsed)
+{
+    if (m_collapsed == collapsed)
+        return;
+    m_collapsed = collapsed;
+    m_panel->setVisible(!collapsed);
+    m_collapse->setArrowType(collapsed ? Qt::DownArrow : Qt::UpArrow);
+    m_collapse->setToolTip(collapsed ? tr("Expand the ribbon (Ctrl+F1)") : tr("Collapse the ribbon (Ctrl+F1)"));
+    m_collapse->setAccessibleName(m_collapse->toolTip());
+    m_tabs->collapsed = collapsed;
+    m_tabs->update();
+    update();
+    Q_EMIT collapsedChanged(collapsed);
+}
+
+void RibbonBar::paintEvent(QPaintEvent *)
+{
+    if (m_collapsed)
+        return;
+    // Rounded panel standing out from the window background.
+    QPainter p(this);
+    p.setRenderHint(QPainter::Antialiasing);
+    const QColor window = palette().window().color();
+    const QColor panel = isDark(window) ? window.lighter(140) : QColor(Qt::white);
+    const QRectF r = QRectF(m_panel->geometry()).adjusted(0.5, 0.5, -0.5, -0.5);
+    QColor border = palette().windowText().color();
+    border.setAlpha(isDark(window) ? 45 : 30);
+    p.setPen(QPen(border, 1));
+    p.setBrush(panel);
+    p.drawRoundedRect(r, 8, 8);
+}
+
+TitlebarCenter::TitlebarCenter(QWidget *widget, QWidget *titlebar, QWidget *avoidLeft)
+    : QObject(widget)
+    , m_widget(widget)
+    , m_bar(titlebar)
+    , m_avoid(avoidLeft)
+{
+    widget->setParent(titlebar);
+    titlebar->installEventFilter(this);
+    widget->installEventFilter(this);
+    if (avoidLeft)
+        avoidLeft->installEventFilter(this);
+    schedule();
+    QTimer::singleShot(300, this, &TitlebarCenter::place);
+}
+
+void TitlebarCenter::schedule()
+{
+    QTimer::singleShot(0, this, &TitlebarCenter::place);
+}
+
+void TitlebarCenter::place()
+{
+    // Measure with the current fonts and texts (they change once the widget
+    // lives in the title bar and when translations are applied).
+    if (m_widget->layout()) {
+        m_widget->layout()->invalidate();
+        m_widget->layout()->activate();
+    }
+    const QSize s = m_widget->sizeHint().expandedTo(m_widget->minimumSizeHint());
+    int x = (m_bar->width() - s.width()) / 2;
+    if (m_avoid && m_avoid->isVisible())
+        x = qMax(x, m_avoid->mapTo(m_bar, QPoint(m_avoid->width(), 0)).x() + 8);
+    m_widget->setGeometry(x, (m_bar->height() - s.height()) / 2, s.width(), s.height());
+    m_widget->raise();
+}
+
+bool TitlebarCenter::eventFilter(QObject *watched, QEvent *event)
+{
+    switch (event->type()) {
+    case QEvent::Resize:
+    case QEvent::Show:
+    case QEvent::Hide:
+    case QEvent::LayoutRequest:
+        if (watched == m_bar || watched == m_widget || watched == m_avoid)
+            schedule();
+        break;
+    default:
+        break;
+    }
+    return QObject::eventFilter(watched, event);
+}
+
 } // namespace DBooks
 
 #include "ribbon.moc"
