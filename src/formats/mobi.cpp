@@ -187,4 +187,352 @@ int trailingSize(const QByteArray &rec, quint16 flags)
     return qBound(0, num, size);
 }
 
+class MobiDocument : public BookDocument
+{
+public:
+    explicit MobiDocument(const QString &path) { m_path = path; }
+
+    bool load(QString *error)
+    {
+        QFile f(m_path);
+        if (!f.open(QIODevice::ReadOnly)) {
+            *error = f.errorString();
+            return false;
+        }
+        m_file = f.readAll();
+        if (m_file.size() < 86) {
+            *error = tr("The file is too small to be a book.");
+            return false;
+        }
+        const QByteArray type = m_file.mid(60, 8);
+        if (type != "BOOKMOBI" && type != "TEXtREAd") {
+            *error = tr("This is not a MOBI or PalmDOC book.");
+            return false;
+        }
+        const int count = be16(m_file, 76);
+        for (int i = 0; i < count; ++i)
+            m_offsets << be32(m_file, 78 + i * 8);
+        m_offsets << quint32(m_file.size());
+
+        QByteArray rec0 = record(0);
+        Header h;
+        if (!parseHeader(rec0, 0, &h)) {
+            *error = tr("The book header is damaged.");
+            return false;
+        }
+        // Prefer the KF8 part of joint files: it has the newer markup.
+        Header use = h;
+        if (h.kf8Boundary > 0 && h.kf8Boundary < quint32(count)) {
+            Header k;
+            if (parseHeader(record(int(h.kf8Boundary) + 1), int(h.kf8Boundary) + 1, &k)) {
+                use = k;
+                use.title = h.title.isEmpty() ? k.title : h.title;
+            }
+        }
+        if (use.encryption != 0) {
+            *error = tr("This book is protected with DRM and cannot be opened.");
+            return false;
+        }
+        m_firstImage = h.firstImage;
+        m_meta = h.meta;
+        if (m_meta.title.isEmpty())
+            m_meta.title = h.title;
+        m_coverRecord = h.coverOffset >= 0 && h.firstImage > 0 ? int(h.firstImage) + h.coverOffset : -1;
+
+        QByteArray text = decompress(use);
+        if (text.isEmpty()) {
+            *error = tr("The text of the book could not be decompressed.");
+            return false;
+        }
+        if (use.fdst > 0) {
+            // KF8: flow 0 holds the HTML (others hold styles and SVG).
+            const QByteArray fdst = record(use.base + int(use.fdst));
+            if (fdst.startsWith("FDST") && be32(fdst, 8) > 0) {
+                const quint32 start = be32(fdst, 12), end = be32(fdst, 16);
+                if (end > start && end <= quint32(text.size()))
+                    text = text.mid(int(start), int(end - start));
+            }
+        }
+        const QString html = use.encoding == 1252 ? decodeText(text, "windows-1252") : decodeText(text, "UTF-8");
+        if (use.version >= 8)
+            buildKf8(html);
+        else
+            buildMobi(html, use.encoding != 1252);
+        if (m_chapters.isEmpty())
+            m_chapters << QString();
+        for (int i = 0; i < m_chapters.size(); ++i)
+            m_chapterNames << QStringLiteral("part%1").arg(i);
+        buildHeadingToc();
+        return true;
+    }
+
+    Layout layout() const override { return Layout::Reflowable; }
+    QString chapterHtml(int chapter) const override { return wrapHtml(m_chapters.value(chapter)); }
+
+    QImage cover() override
+    {
+        if (m_coverRecord >= 0) {
+            const QImage img = QImage::fromData(record(m_coverRecord));
+            if (!img.isNull())
+                return img;
+        }
+        // No EXTH cover: the first picture of the book is usually it.
+        if (m_firstImage > 0)
+            for (int i = int(m_firstImage); i < qMin(int(m_firstImage) + 3, m_offsets.size() - 1); ++i) {
+                const QImage img = QImage::fromData(record(i));
+                if (!img.isNull() && img.height() > img.width())
+                    return img;
+            }
+        return {};
+    }
+
+protected:
+    QByteArray readResource(const QString &name) const override
+    {
+        // dbooks:rec/<absolute record index>
+        return record(name.section(QLatin1Char('/'), -1).toInt());
+    }
+
+private:
+    struct Header {
+        int base = 0;
+        quint16 compression = 1;
+        quint32 textLength = 0;
+        quint16 textRecords = 0;
+        quint16 encryption = 0;
+        quint32 encoding = 1252;
+        quint32 version = 0;
+        quint32 firstImage = 0;
+        quint32 huffRecord = 0;
+        quint32 huffCount = 0;
+        quint16 extraFlags = 0;
+        quint32 fdst = 0;
+        quint32 kf8Boundary = 0;
+        int coverOffset = -1;
+        QString title;
+        BookMeta meta;
+    };
+
+    QByteArray record(int i) const
+    {
+        if (i < 0 || i + 1 >= m_offsets.size())
+            return {};
+        const quint32 a = m_offsets.at(i), b = m_offsets.at(i + 1);
+        if (b < a || b > quint32(m_file.size()))
+            return {};
+        return m_file.mid(int(a), int(b - a));
+    }
+
+    bool parseHeader(const QByteArray &r, int base, Header *h)
+    {
+        if (r.size() < 16)
+            return false;
+        h->base = base;
+        h->compression = be16(r, 0);
+        h->textLength = be32(r, 4);
+        h->textRecords = be16(r, 8);
+        h->encryption = be16(r, 12);
+        if (r.mid(16, 4) != "MOBI")
+            return true; // plain PalmDOC
+        const quint32 len = be32(r, 20);
+        h->encoding = be32(r, 28);
+        h->version = be32(r, 36);
+        const quint32 nameOff = be32(r, 84), nameLen = be32(r, 88);
+        h->title = decodeText(r.mid(int(nameOff), int(nameLen)), h->encoding == 65001 ? "UTF-8" : "windows-1252");
+        h->firstImage = be32(r, 108);
+        h->huffRecord = be32(r, 112);
+        h->huffCount = be32(r, 116);
+        if (len >= 0xE4)
+            h->extraFlags = be16(r, 16 + 0xE2);
+        if (h->version >= 8 && len >= 0xB8)
+            h->fdst = be32(r, 0xC0);
+        const quint32 exthFlags = be32(r, 128);
+        if (exthFlags & 0x40) {
+            const int e = 16 + int(len);
+            if (r.mid(e, 4) == "EXTH") {
+                const quint32 n = be32(r, e + 8);
+                int p = e + 12;
+                for (quint32 i = 0; i < n && p + 8 <= r.size(); ++i) {
+                    const quint32 type = be32(r, p), size = be32(r, p + 4);
+                    if (size < 8)
+                        break;
+                    const QByteArray data = r.mid(p + 8, int(size) - 8);
+                    const QString s = decodeText(data, h->encoding == 65001 ? "UTF-8" : "windows-1252").trimmed();
+                    switch (type) {
+                    case 100: h->meta.authors << s; break;
+                    case 101: h->meta.publisher = s; break;
+                    case 103: h->meta.description = plainText(s); break;
+                    case 104: h->meta.identifier = s; break;
+                    case 105: h->meta.subjects << s; break;
+                    case 106: h->meta.date = s.left(10); break;
+                    case 121: h->kf8Boundary = be32(data, 0); break;
+                    case 201: h->coverOffset = int(be32(data, 0)); break;
+                    case 503: h->meta.title = s; break;
+                    case 524: h->meta.language = s; break;
+                    default: break;
+                    }
+                    p += int(size);
+                }
+            }
+        }
+        return true;
+    }
+
+    QByteArray decompress(const Header &h)
+    {
+        QByteArray text;
+        HuffCdic huff;
+        if (h.compression == 17480) {
+            QList<QByteArray> cdics;
+            for (quint32 i = 1; i < h.huffCount; ++i)
+                cdics << record(h.base + int(h.huffRecord + i));
+            if (!huff.load(record(h.base + int(h.huffRecord)), cdics))
+                return {};
+        }
+        for (int i = 1; i <= h.textRecords; ++i) {
+            QByteArray rec = record(h.base + i);
+            rec.chop(trailingSize(rec, h.extraFlags));
+            if (h.compression == 2)
+                text += palmDocDecompress(rec);
+            else if (h.compression == 17480)
+                text += huff.unpack(rec);
+            else
+                text += rec;
+        }
+        if (h.textLength > 0 && quint32(text.size()) > h.textLength)
+            text.truncate(int(h.textLength));
+        return text;
+    }
+
+    void buildMobi(QString html, bool utf8)
+    {
+        // filepos links point at byte offsets: put anchors there (from the end).
+        static const QRegularExpression filepos(QStringLiteral("filepos\\s*=\\s*[\"']?0*(\\d+)[\"']?"),
+                                                QRegularExpression::CaseInsensitiveOption);
+        std::map<int, bool> targets;
+        auto it = filepos.globalMatch(html);
+        while (it.hasNext())
+            targets[it.next().captured(1).toInt()] = true;
+        if (!targets.empty()) {
+            // Offsets count bytes of the encoded text: map them to characters once.
+            QList<int> byteAt; // byte offset of each character
+            byteAt.reserve(html.size() + 1);
+            int bytes = 0;
+            for (int i = 0; i < html.size(); ++i) {
+                byteAt << bytes;
+                const char16_t c = html.at(i).unicode();
+                if (!utf8 || c < 0x80)
+                    bytes += 1;
+                else if (c < 0x800)
+                    bytes += 2;
+                else if (QChar::isHighSurrogate(c))
+                    bytes += 4;
+                else if (QChar::isLowSurrogate(c))
+                    bytes += 0;
+                else
+                    bytes += 3;
+            }
+            byteAt << bytes;
+            for (auto t = targets.rbegin(); t != targets.rend(); ++t) {
+                if (t->first >= bytes)
+                    continue;
+                int at = int(std::lower_bound(byteAt.cbegin(), byteAt.cend(), t->first) - byteAt.cbegin());
+                // Never inside a tag.
+                const int lt = html.lastIndexOf(QLatin1Char('<'), at), gt = html.lastIndexOf(QLatin1Char('>'), at);
+                if (lt > gt)
+                    at = lt;
+                html.insert(at, QStringLiteral("<a name=\"filepos%1\"></a>").arg(t->first));
+            }
+            html.replace(filepos, QStringLiteral("href=\"#filepos\\1\""));
+        }
+        // <img recindex="00003"> -> record of the third picture.
+        static const QRegularExpression recindex(QStringLiteral("recindex\\s*=\\s*[\"']?0*(\\d+)[\"']?"),
+                                                 QRegularExpression::CaseInsensitiveOption);
+        QString out;
+        int last = 0;
+        auto ri = recindex.globalMatch(html);
+        while (ri.hasNext()) {
+            const auto m = ri.next();
+            out += QStringView(html).mid(last, m.capturedStart() - last);
+            out += QStringLiteral("src=\"dbooks:rec/%1\"").arg(int(m_firstImage) + m.captured(1).toInt() - 1);
+            last = m.capturedEnd();
+        }
+        out += QStringView(html).mid(last);
+        html = out;
+        static const QRegularExpression body(QStringLiteral("</?(?:html|body)[^>]*>|<head>.*?</head>"),
+                                             QRegularExpression::CaseInsensitiveOption | QRegularExpression::DotMatchesEverythingOption);
+        html.remove(body);
+        static const QRegularExpression pagebreak(QStringLiteral("<mbp:pagebreak\\s*/?>"), QRegularExpression::CaseInsensitiveOption);
+        for (const QString &part : html.split(pagebreak)) {
+            if (part.trimmed().isEmpty())
+                continue;
+            // Join tiny parts (title pages, one-line breaks) to the previous one.
+            if (!m_chapters.isEmpty() && part.size() < 400)
+                m_chapters.last() += part;
+            else
+                m_chapters << part;
+        }
+    }
+
+    void buildKf8(QString html)
+    {
+        // kindle:embed:XXXX (base 32, 1-based) -> picture record.
+        static const QRegularExpression embed(QStringLiteral("kindle:embed:([0-9A-Va-v]+)(?:\\?[^\"')]*)?"));
+        QString out;
+        int last = 0;
+        auto it = embed.globalMatch(html);
+        while (it.hasNext()) {
+            const auto m = it.next();
+            out += QStringView(html).mid(last, m.capturedStart() - last);
+            out += QStringLiteral("dbooks:rec/%1").arg(int(m_firstImage) + m.captured(1).toInt(nullptr, 32) - 1);
+            last = m.capturedEnd();
+        }
+        out += QStringView(html).mid(last);
+        html = out;
+        static const QRegularExpression flowLinks(QStringLiteral("<link[^>]*kindle:flow[^>]*>"), QRegularExpression::CaseInsensitiveOption);
+        html.remove(flowLinks);
+        static const QRegularExpression kindleLinks(QStringLiteral("href\\s*=\\s*[\"']kindle:pos:[^\"']*[\"']"), QRegularExpression::CaseInsensitiveOption);
+        html.replace(kindleLinks, QStringLiteral("href=\"#\""));
+        // Each part starts with its own <html> skeleton, followed by its fragments.
+        static const QRegularExpression start(QStringLiteral("<\\?xml[^>]*>|<html\\b"), QRegularExpression::CaseInsensitiveOption);
+        static const QRegularExpression wrappers(QStringLiteral("</?(?:html|body)\\b[^>]*>|<head\\b.*?</head\\s*>|<\\?xml[^>]*>|<!DOCTYPE[^>]*>"),
+                                                 QRegularExpression::CaseInsensitiveOption | QRegularExpression::DotMatchesEverythingOption);
+        QList<int> cuts;
+        auto si = start.globalMatch(html);
+        while (si.hasNext()) {
+            const int at = si.next().capturedStart();
+            if (cuts.isEmpty() || at - cuts.last() > 64)
+                cuts << at;
+        }
+        if (cuts.isEmpty() || cuts.first() != 0)
+            cuts.prepend(0);
+        for (int i = 0; i < cuts.size(); ++i) {
+            QString part = html.mid(cuts[i], (i + 1 < cuts.size() ? cuts[i + 1] : html.size()) - cuts[i]);
+            part.remove(wrappers);
+            if (part.trimmed().isEmpty())
+                continue;
+            if (!m_chapters.isEmpty() && part.size() < 400)
+                m_chapters.last() += part;
+            else
+                m_chapters << part;
+        }
+    }
+
+    QByteArray m_file;
+    QList<quint32> m_offsets;
+    QStringList m_chapters;
+    quint32 m_firstImage = 0;
+    int m_coverRecord = -1;
+};
+
+} // namespace
+
+std::unique_ptr<BookDocument> openMobi(const QString &path, QString *error)
+{
+    auto doc = std::make_unique<MobiDocument>(path);
+    if (!doc->load(error))
+        return nullptr;
+    return doc;
+}
+
 } // namespace DBooks::Formats
