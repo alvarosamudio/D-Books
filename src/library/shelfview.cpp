@@ -349,4 +349,376 @@ void ShelfView::paintShelf(QPainter &p, const Row &row, qreal left, qreal right)
     p.fillRect(QRectF(left, face.bottom() - 1, right - left, 1), shade(f.dark, 0.6));
 }
 
+void ShelfView::paintSides(QPainter &p)
+{
+    const Wood::Finish f = Wood::finish(m_wood);
+    const QImage &tex = Wood::texture(m_wood, true);
+    const qreal scroll = verticalScrollBar()->value();
+    const qreal w = viewport()->width(), h = viewport()->height();
+    for (int side = 0; side < 2; ++side) {
+        const QRectF r(side ? w - kSide : 0, 0, kSide, h);
+        p.save();
+        p.setClipRect(r);
+        static QHash<int, QImage> flippedSide;
+        const QImage &flip = *flippedSide.insert(int(m_wood), tex.mirrored(false, true));
+        int k = int(std::floor(scroll / tex.height()));
+        for (qreal y = -std::fmod(scroll, tex.height()); y < h; y += tex.height(), ++k)
+            p.drawImage(QPointF(r.left() - (side ? 60 : 20), y), (k & 1) ? flip : tex);
+        QLinearGradient g(r.topLeft(), r.topRight());
+        g.setColorAt(side ? 1 : 0, QColor(0, 0, 0, 50));
+        g.setColorAt(0.5, QColor(255, 255, 255, 20));
+        g.setColorAt(side ? 0 : 1, QColor(0, 0, 0, 30));
+        p.fillRect(r, g);
+        p.restore();
+        // Inner edge and the shade it casts on the inside.
+        const qreal edge = side ? r.left() : r.right();
+        p.fillRect(QRectF(side ? edge - 1 : edge, 0, 1, h), shade(f.dark, 0.5));
+        QLinearGradient cast(edge, 0, side ? edge - 22 : edge + 22, 0);
+        cast.setColorAt(0, QColor(0, 0, 0, 100));
+        cast.setColorAt(1, QColor(0, 0, 0, 0));
+        p.fillRect(QRectF(side ? edge - 22 : edge, 0, 22, h), cast);
+    }
+    // Top board (crown), scrolling with the content.
+    const QRectF crown(0, -scroll, w, kCrown);
+    if (crown.bottom() > 0) {
+        const QImage &htex = Wood::texture(m_wood, false);
+        p.save();
+        p.setClipRect(crown);
+        for (qreal x = 0; x < w; x += htex.width())
+            p.drawImage(QPointF(x, crown.top() - 60), htex);
+        p.restore();
+        p.fillRect(QRectF(0, crown.bottom() - 1, w, 1), shade(f.dark, 0.5));
+    }
+}
+
+void ShelfView::paintCover(QPainter &p, const Item &item)
+{
+    const qreal lift = 14 * item.hover;
+    const QRectF r = item.rect.translated(0, -lift);
+    // Soft shadow on the back wall, growing as the book lifts.
+    for (int i = 6; i >= 1; --i) {
+        QColor c(0, 0, 0, int(14 + 6 * item.hover));
+        p.setPen(Qt::NoPen);
+        p.setBrush(c);
+        const qreal s = i * (1.4 + item.hover);
+        p.drawRoundedRect(r.adjusted(-s * 0.4 + 3, -s * 0.2 + 2, s * 0.6 + 3, s * 0.3), 3 + s, 3 + s);
+    }
+    QPainterPath shape;
+    shape.moveTo(r.left(), r.top());
+    shape.lineTo(r.right() - 3, r.top());
+    shape.quadTo(r.right(), r.top(), r.right(), r.top() + 3);
+    shape.lineTo(r.right(), r.bottom() - 3);
+    shape.quadTo(r.right(), r.bottom(), r.right() - 3, r.bottom());
+    shape.lineTo(r.left(), r.bottom());
+    shape.closeSubpath();
+    p.save();
+    p.setClipPath(shape);
+    p.drawPixmap(r, cachedCover(item, int(item.rect.height())), QRectF());
+    // Hinge: crease and highlight near the spine, light gloss over the cover.
+    QLinearGradient hinge(r.left(), 0, r.left() + r.width() * 0.16, 0);
+    hinge.setColorAt(0, QColor(0, 0, 0, 90));
+    hinge.setColorAt(0.25, QColor(255, 255, 255, 50));
+    hinge.setColorAt(0.4, QColor(0, 0, 0, 40));
+    hinge.setColorAt(1, QColor(0, 0, 0, 0));
+    p.fillRect(r, hinge);
+    QLinearGradient gloss(r.topLeft(), r.bottomRight());
+    gloss.setColorAt(0, QColor(255, 255, 255, int(28 + 30 * item.hover)));
+    gloss.setColorAt(0.45, QColor(255, 255, 255, 0));
+    p.fillRect(r, gloss);
+    p.restore();
+    p.setPen(QPen(QColor(0, 0, 0, 90), 1));
+    p.setBrush(Qt::NoBrush);
+    p.drawPath(shape);
+    paintBadges(p, item, r);
+}
+
+void ShelfView::paintSpineItem(QPainter &p, const Item &item)
+{
+    // Pulled up a little when hovered, as if taken from the shelf.
+    const qreal lift = 18 * item.hover;
+    const QRectF r = item.rect.translated(0, -lift);
+    p.setPen(Qt::NoPen);
+    p.setBrush(QColor(0, 0, 0, 60));
+    p.drawRoundedRect(r.adjusted(1, 3, 3, 0), 3, 3);
+    Covers::paintSpine(&p, r, item.book, item.hover);
+    // Progress shown as a ribbon bookmark hanging from the head.
+    if (item.book.progress > 0.005 && !item.book.finished) {
+        const qreal rw = qMin<qreal>(8, r.width() * 0.35);
+        const QRectF ribbon(r.center().x() - rw / 2, r.top() - 3, rw, 16 + 10 * item.hover);
+        QPainterPath path;
+        path.moveTo(ribbon.topLeft());
+        path.lineTo(ribbon.topRight());
+        path.lineTo(ribbon.right(), ribbon.bottom());
+        path.lineTo(ribbon.center().x(), ribbon.bottom() - rw * 0.6);
+        path.lineTo(ribbon.left(), ribbon.bottom());
+        path.closeSubpath();
+        p.setBrush(accentColor().lighter(115));
+        p.drawPath(path);
+    }
+}
+
+void ShelfView::paintBadges(QPainter &p, const Item &item, const QRectF &r)
+{
+    const Book &b = item.book;
+    p.save();
+    p.setRenderHint(QPainter::Antialiasing);
+    QFont small = font();
+    small.setPixelSize(10);
+    small.setWeight(QFont::Bold);
+    p.setFont(small);
+    if (b.progress > 0.005 && !b.finished) {
+        const QRectF bar(r.left() + 6, r.bottom() - 9, r.width() - 12, 4);
+        p.setPen(Qt::NoPen);
+        p.setBrush(QColor(0, 0, 0, 140));
+        p.drawRoundedRect(bar.adjusted(-1, -1, 1, 1), 3, 3);
+        p.setBrush(accentColor().lighter(130));
+        p.drawRoundedRect(QRectF(bar.left(), bar.top(), bar.width() * qBound(0.0, b.progress, 1.0), bar.height()), 2, 2);
+    }
+    if (b.isNew()) {
+        // Corner ribbon across the top right corner.
+        const QString text = tr("New");
+        p.save();
+        p.setClipRect(r);
+        p.translate(r.right(), r.top());
+        p.rotate(45);
+        const qreal bw = 70;
+        p.setPen(Qt::NoPen);
+        p.setBrush(accentColor());
+        p.drawRect(QRectF(-bw / 2, 12, bw, 15));
+        p.setPen(Qt::white);
+        p.drawText(QRectF(-bw / 2, 12, bw, 15), Qt::AlignCenter, text.toUpper());
+        p.restore();
+    } else if (b.finished) {
+        const QPointF c(r.right() - 13, r.top() + 13);
+        p.setPen(Qt::NoPen);
+        p.setBrush(QColor(46, 140, 80));
+        p.drawEllipse(c, 9, 9);
+        p.setPen(QPen(Qt::white, 2, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+        p.drawPolyline(QPolygonF{c + QPointF(-4.2, 0.2), c + QPointF(-1.2, 3.2), c + QPointF(4.2, -3)});
+    }
+    if (b.favorite) {
+        const QRectF hr(r.left() + 6, r.top() + 6, 18, 18);
+        p.setPen(Qt::NoPen);
+        p.setBrush(QColor(0, 0, 0, 110));
+        p.drawEllipse(hr.adjusted(-2, -2, 2, 2));
+        Icons::paint(&p, QStringLiteral("favorite-on"), hr.adjusted(2, 2, -2, -2), QColor(240, 90, 100));
+    }
+    p.restore();
+}
+
+void ShelfView::paintLabel(QPainter &p, const Item &item, const Row &row)
+{
+    const qreal faceTop = row.baseline + kSurfaceFront;
+    QFont f = font();
+    f.setPixelSize(10);
+    f.setWeight(QFont::DemiBold);
+    const QFontMetricsF fm(f);
+    const qreal maxW = item.rect.width() + kCoverGap - 8;
+    const QString text = fm.elidedText(item.book.title, Qt::ElideRight, maxW - 14);
+    const qreal w = qMin(maxW, fm.horizontalAdvance(text) + 16);
+    const QRectF plate(item.rect.center().x() - w / 2, faceTop + 4, w, kFace - 8);
+    QLinearGradient brass(plate.topLeft(), plate.bottomLeft());
+    brass.setColorAt(0, QColor(240, 214, 150));
+    brass.setColorAt(0.5, QColor(200, 162, 88));
+    brass.setColorAt(1, QColor(150, 112, 52));
+    p.setPen(QPen(QColor(90, 64, 24), 0.8));
+    p.setBrush(brass);
+    p.drawRoundedRect(plate, 2, 2);
+    p.setBrush(QColor(90, 64, 24));
+    p.setPen(Qt::NoPen);
+    p.drawEllipse(QPointF(plate.left() + 3.5, plate.center().y()), 1.1, 1.1);
+    p.drawEllipse(QPointF(plate.right() - 3.5, plate.center().y()), 1.1, 1.1);
+    p.setFont(f);
+    p.setPen(QColor(255, 240, 200, 120));
+    p.drawText(plate.translated(0, 0.8), Qt::AlignCenter, text);
+    p.setPen(QColor(60, 40, 12));
+    p.drawText(plate, Qt::AlignCenter, text);
+}
+
+void ShelfView::paintEmpty(QPainter &p)
+{
+    if (!m_items.isEmpty() || m_rows.isEmpty())
+        return;
+    // A card resting on the first shelf.
+    const Row &row = m_rows.first();
+    const QRectF card(viewport()->width() / 2.0 - 190, row.baseline - 150, 380, 150);
+    p.setPen(Qt::NoPen);
+    p.setBrush(QColor(0, 0, 0, 70));
+    p.drawRoundedRect(card.translated(3, 3), 10, 10);
+    p.setBrush(QColor(250, 244, 230));
+    p.drawRoundedRect(card, 10, 10);
+    Icons::paint(&p, QStringLiteral("library"), QRectF(card.center().x() - 20, card.top() + 16, 40, 40), QColor(110, 70, 40));
+    QFont f = font();
+    f.setPixelSize(17);
+    f.setWeight(QFont::DemiBold);
+    p.setFont(f);
+    p.setPen(QColor(60, 40, 25));
+    p.drawText(QRectF(card.left() + 10, card.top() + 62, card.width() - 20, 26), Qt::AlignCenter, m_emptyTitle);
+    f.setPixelSize(12);
+    f.setWeight(QFont::Normal);
+    p.setFont(f);
+    p.setPen(QColor(100, 80, 60));
+    p.drawText(QRectF(card.left() + 16, card.top() + 90, card.width() - 32, 50), Qt::AlignHCenter | Qt::AlignTop | Qt::TextWordWrap, m_emptyHint);
+}
+
+void ShelfView::paintEvent(QPaintEvent *)
+{
+    QPainter p(viewport());
+    p.setRenderHint(QPainter::Antialiasing);
+    p.setRenderHint(QPainter::SmoothPixmapTransform);
+    const qreal scroll = verticalScrollBar()->value();
+    const QRectF visible(0, 0, viewport()->width(), viewport()->height());
+    paintBackWall(p, visible);
+    p.translate(0, -scroll);
+    const QRectF content = visible.translated(0, scroll);
+    const qreal left = kSide, right = viewport()->width() - kSide;
+    for (int r = 0; r < m_rows.size(); ++r) {
+        const Row &row = m_rows.at(r);
+        if (row.top > content.bottom() || row.baseline + kSurfaceFront + kFace < content.top())
+            continue;
+        paintShelf(p, row, left, right);
+    }
+    // Books, the hovered one last so it lifts over its neighbours.
+    auto drawItem = [&](int i) {
+        const Item &it = m_items.at(i);
+        if (!it.rect.adjusted(-10, -30, 10, 10).intersects(content))
+            return;
+        if (m_mode == Mode::Covers)
+            paintCover(p, it);
+        else
+            paintSpineItem(p, it);
+        if (m_selected.contains(it.book.id)) {
+            const qreal lift = (m_mode == Mode::Covers ? 14 : 18) * it.hover;
+            QColor acc = palette().color(QPalette::Highlight);
+            p.setBrush(Qt::NoBrush);
+            p.setPen(QPen(acc, 3));
+            p.drawRoundedRect(it.rect.translated(0, -lift).adjusted(-4, -4, 4, 4), 6, 6);
+            acc.setAlpha(70);
+            p.setPen(QPen(acc, 7));
+            p.drawRoundedRect(it.rect.translated(0, -lift).adjusted(-7, -7, 7, 7), 9, 9);
+        }
+        if (hasFocus() && i == m_current && m_selected.isEmpty()) {
+            p.setBrush(Qt::NoBrush);
+            p.setPen(QPen(palette().color(QPalette::Highlight), 2, Qt::DashLine));
+            p.drawRoundedRect(it.rect.adjusted(-4, -4, 4, 4), 6, 6);
+        }
+    };
+    for (int i = 0; i < m_items.size(); ++i)
+        if (i != m_hovered)
+            drawItem(i);
+    if (m_hovered >= 0 && m_hovered < m_items.size())
+        drawItem(m_hovered);
+    if (m_labels && m_mode == Mode::Covers)
+        for (const Item &it : std::as_const(m_items))
+            if (it.rect.adjusted(0, 0, 0, 40).intersects(content))
+                paintLabel(p, it, m_rows.at(it.row));
+    paintEmpty(p);
+    p.resetTransform();
+    paintSides(p);
+    if (m_dropHover) {
+        QColor acc = palette().color(QPalette::Highlight);
+        p.setPen(QPen(acc, 3, Qt::DashLine));
+        acc.setAlpha(40);
+        p.setBrush(acc);
+        p.drawRoundedRect(visible.adjusted(8, 8, -8, -8), 12, 12);
+    }
+}
+
+// ---- interaction ---------------------------------------------------------------
+
+int ShelfView::itemAt(const QPoint &pos) const
+{
+    const QPointF c(pos.x(), pos.y() + verticalScrollBar()->value());
+    for (int i = m_items.size() - 1; i >= 0; --i) {
+        const Item &it = m_items.at(i);
+        const qreal lift = (m_mode == Mode::Covers ? 14 : 18) * it.hover;
+        if (it.rect.adjusted(0, -lift, 0, 0).contains(c))
+            return i;
+    }
+    return -1;
+}
+
+void ShelfView::setHovered(int index)
+{
+    if (index == m_hovered)
+        return;
+    if (m_hovered >= 0 && m_hovered < m_items.size())
+        m_items[m_hovered].target = 0;
+    m_hovered = index;
+    if (index >= 0)
+        m_items[index].target = 1;
+    viewport()->setCursor(index >= 0 ? Qt::PointingHandCursor : Qt::ArrowCursor);
+    if (!m_anim.isActive()) {
+        m_clock.restart();
+        m_anim.start();
+    }
+}
+
+void ShelfView::animateStep()
+{
+    const qreal dt = qMin<qreal>(0.05, m_clock.restart() / 1000.0);
+    bool moving = false;
+    for (Item &it : m_items) {
+        if (qFuzzyCompare(it.hover + 1, it.target + 1))
+            continue;
+        const qreal step = (it.target - it.hover) * qMin<qreal>(1.0, dt * 14);
+        it.hover += step;
+        if (qAbs(it.target - it.hover) < 0.01)
+            it.hover = it.target;
+        else
+            moving = true;
+    }
+    viewport()->update();
+    if (!moving)
+        m_anim.stop();
+}
+
+void ShelfView::select(int index, Qt::KeyboardModifiers mods)
+{
+    if (index < 0) {
+        if (!m_selected.isEmpty()) {
+            m_selected.clear();
+            Q_EMIT selectionChanged();
+        }
+        viewport()->update();
+        return;
+    }
+    const QString id = m_items.at(index).book.id;
+    if (mods & Qt::ControlModifier) {
+        if (m_selected.contains(id))
+            m_selected.removeAll(id);
+        else
+            m_selected << id;
+        m_anchor = index;
+    } else if ((mods & Qt::ShiftModifier) && m_anchor >= 0) {
+        m_selected.clear();
+        for (int i = qMin(m_anchor, index); i <= qMax(m_anchor, index); ++i)
+            m_selected << m_items.at(i).book.id;
+    } else {
+        m_selected = {id};
+        m_anchor = index;
+    }
+    m_current = index;
+    viewport()->update();
+    Q_EMIT selectionChanged();
+}
+
+void ShelfView::ensureVisible(int index)
+{
+    if (index < 0 || index >= m_items.size())
+        return;
+    const QRectF r = m_items.at(index).rect.adjusted(0, -40, 0, kSurfaceFront + kFace + 10);
+    QScrollBar *bar = verticalScrollBar();
+    if (r.top() < bar->value())
+        bar->setValue(int(r.top()));
+    else if (r.bottom() > bar->value() + viewport()->height())
+        bar->setValue(int(r.bottom() - viewport()->height()));
+}
+
+void ShelfView::mouseMoveEvent(QMouseEvent *event)
+{
+    setHovered(itemAt(event->position().toPoint()));
+    QAbstractScrollArea::mouseMoveEvent(event);
+}
+
 } // namespace DBooks
