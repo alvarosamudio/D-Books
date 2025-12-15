@@ -721,4 +721,174 @@ void ShelfView::mouseMoveEvent(QMouseEvent *event)
     QAbstractScrollArea::mouseMoveEvent(event);
 }
 
+void ShelfView::mousePressEvent(QMouseEvent *event)
+{
+    setFocus();
+    const int i = itemAt(event->position().toPoint());
+    if (event->button() == Qt::RightButton && i >= 0 && m_selected.contains(m_items.at(i).book.id))
+        return; // keep the multiple selection for the menu
+    select(i, event->modifiers());
+}
+
+void ShelfView::mouseDoubleClickEvent(QMouseEvent *event)
+{
+    const int i = itemAt(event->position().toPoint());
+    if (i >= 0 && event->button() == Qt::LeftButton)
+        Q_EMIT openRequested(m_items.at(i).book.id);
+}
+
+void ShelfView::leaveEvent(QEvent *event)
+{
+    setHovered(-1);
+    QAbstractScrollArea::leaveEvent(event);
+}
+
+void ShelfView::keyPressEvent(QKeyEvent *event)
+{
+    if (m_items.isEmpty()) {
+        QAbstractScrollArea::keyPressEvent(event);
+        return;
+    }
+    int next = m_current < 0 ? 0 : m_current;
+    auto nearestInRow = [this](int row, qreal x) {
+        int best = -1;
+        qreal bestDist = 1e9;
+        for (int i = 0; i < m_items.size(); ++i) {
+            if (m_items.at(i).row != row)
+                continue;
+            const qreal d = qAbs(m_items.at(i).rect.center().x() - x);
+            if (d < bestDist) {
+                bestDist = d;
+                best = i;
+            }
+        }
+        return best;
+    };
+    switch (event->key()) {
+    case Qt::Key_Left:
+        next = qMax(0, next - (m_current < 0 ? 0 : 1));
+        break;
+    case Qt::Key_Right:
+        next = qMin(int(m_items.size()) - 1, next + (m_current < 0 ? 0 : 1));
+        break;
+    case Qt::Key_Up:
+    case Qt::Key_Down: {
+        const Item &cur = m_items.at(next);
+        const int row = cur.row + (event->key() == Qt::Key_Up ? -1 : 1);
+        const int found = nearestInRow(row, cur.rect.center().x());
+        if (found >= 0)
+            next = found;
+        break;
+    }
+    case Qt::Key_Home:
+        next = 0;
+        break;
+    case Qt::Key_End:
+        next = int(m_items.size()) - 1;
+        break;
+    case Qt::Key_Return:
+    case Qt::Key_Enter:
+        if (m_current >= 0)
+            Q_EMIT openRequested(m_items.at(m_current).book.id);
+        return;
+    case Qt::Key_Delete:
+        if (!m_selected.isEmpty())
+            Q_EMIT removeRequested();
+        return;
+    case Qt::Key_A:
+        if (event->modifiers() & Qt::ControlModifier) {
+            m_selected.clear();
+            for (const Item &it : std::as_const(m_items))
+                m_selected << it.book.id;
+            viewport()->update();
+            Q_EMIT selectionChanged();
+            return;
+        }
+        [[fallthrough]];
+    default:
+        QAbstractScrollArea::keyPressEvent(event);
+        return;
+    }
+    select(next, event->modifiers() & Qt::ShiftModifier);
+    ensureVisible(next);
+}
+
+void ShelfView::contextMenuEvent(QContextMenuEvent *event)
+{
+    const int i = itemAt(viewport()->mapFrom(this, event->pos()));
+    if (i >= 0 && !m_selected.contains(m_items.at(i).book.id))
+        select(i, Qt::NoModifier);
+    Q_EMIT contextMenuRequested(event->globalPos());
+}
+
+bool ShelfView::viewportEvent(QEvent *event)
+{
+    if (event->type() == QEvent::ToolTip) {
+        auto *he = static_cast<QHelpEvent *>(event);
+        const int i = itemAt(he->pos());
+        if (i < 0) {
+            QToolTip::hideText();
+            return true;
+        }
+        const Book &b = m_items.at(i).book;
+        QString tip = QStringLiteral("<b>%1</b>").arg(b.title.toHtmlEscaped());
+        if (!b.authors.isEmpty())
+            tip += QStringLiteral("<br/>%1").arg(b.authorText().toHtmlEscaped());
+        if (!b.series.isEmpty())
+            tip += QStringLiteral("<br/><i>%1</i>").arg((b.seriesIndex > 0 ? QStringLiteral("%1 #%2").arg(b.series).arg(b.seriesIndex) : b.series).toHtmlEscaped());
+        QString state = b.finished ? tr("Finished") : b.isNew() ? tr("Not started") : tr("%1% read").arg(qRound(b.progress * 100));
+        tip += QStringLiteral("<br/><span style=\"color:gray\">%1 · %2</span>").arg(b.format, state);
+        QToolTip::showText(he->globalPos(), tip, viewport());
+        return true;
+    }
+    return QAbstractScrollArea::viewportEvent(event);
+}
+
+void ShelfView::dragEnterEvent(QDragEnterEvent *event)
+{
+    if (event->mimeData()->hasUrls()) {
+        event->acceptProposedAction();
+        m_dropHover = true;
+        viewport()->update();
+    }
+}
+
+void ShelfView::dragMoveEvent(QDragMoveEvent *event)
+{
+    if (event->mimeData()->hasUrls())
+        event->acceptProposedAction();
+}
+
+void ShelfView::dropEvent(QDropEvent *event)
+{
+    m_dropHover = false;
+    QStringList paths;
+    for (const QUrl &u : event->mimeData()->urls())
+        if (u.isLocalFile())
+            paths << u.toLocalFile();
+    viewport()->update();
+    if (!paths.isEmpty()) {
+        event->acceptProposedAction();
+        Q_EMIT filesDropped(paths);
+    }
+}
+
+void ShelfView::scrollContentsBy(int, int)
+{
+    viewport()->update();
+}
+
+void ShelfView::resizeEvent(QResizeEvent *event)
+{
+    QAbstractScrollArea::resizeEvent(event);
+    relayout();
+}
+
+void ShelfView::changeEvent(QEvent *event)
+{
+    if (event->type() == QEvent::PaletteChange)
+        viewport()->update();
+    QAbstractScrollArea::changeEvent(event);
+}
+
 } // namespace DBooks
