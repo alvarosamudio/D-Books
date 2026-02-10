@@ -152,6 +152,531 @@ private:
     bool m_keepFonts;
 };
 
+class ReflowProvider : public PageProvider
+{
+public:
+    explicit ReflowProvider(std::shared_ptr<BookDocument> doc, QObject *parent)
+        : PageProvider(std::move(doc), parent)
+    {
+        m_counts = QList<int>(m_doc->chapterCount(), -1);
+        m_paginate.setInterval(15);
+        connect(&m_paginate, &QTimer::timeout, this, [this] { countNext(); });
+    }
+
+    bool isFixed() const override { return false; }
+
+    void setSettings(const ReaderSettings &s) override
+    {
+        m_settings = s;
+        relayout();
+    }
+
+    void setPageSize(const QSizeF &size, qreal dpr) override
+    {
+        if (size == m_pageSize && qFuzzyCompare(dpr, m_dpr))
+            return;
+        m_pageSize = size;
+        m_dpr = dpr;
+        relayout();
+    }
+
+    qreal aspect(PageRef) const override
+    {
+        return m_pageSize.height() > 0 ? m_pageSize.width() / m_pageSize.height() : 0.7;
+    }
+
+    PageRef first() const override { return {0, 0}; }
+
+    PageRef last() const override
+    {
+        const int ch = m_doc->chapterCount() - 1;
+        return {ch, qMax(0, const_cast<ReflowProvider *>(this)->pages(ch) - 1)};
+    }
+
+    PageRef next(PageRef p) override
+    {
+        if (p.page + 1 < pages(p.chapter))
+            return {p.chapter, p.page + 1};
+        for (int ch = p.chapter + 1; ch < m_doc->chapterCount(); ++ch)
+            if (pages(ch) > 0)
+                return {ch, 0};
+        return {};
+    }
+
+    PageRef prev(PageRef p) override
+    {
+        if (p.page > 0)
+            return {p.chapter, p.page - 1};
+        for (int ch = p.chapter - 1; ch >= 0; --ch)
+            if (pages(ch) > 0)
+                return {ch, pages(ch) - 1};
+        return {};
+    }
+
+    QImage image(PageRef ref, const QSize &px) override
+    {
+        if (!ref.isValid())
+            return {};
+        const QString key = QStringLiteral("%1:%2:%3x%4").arg(ref.chapter).arg(ref.page).arg(px.width()).arg(px.height());
+        auto it = m_cache.constFind(key);
+        if (it != m_cache.constEnd())
+            return *it;
+        QImage img = render(ref, px);
+        if (m_cache.size() > 24) {
+            m_cache.remove(m_cacheOrder.takeFirst());
+        }
+        m_cache.insert(key, img);
+        m_cacheOrder << key;
+        return img;
+    }
+
+    QString position(PageRef ref) override
+    {
+        QTextDocument *d = doc(ref.chapter);
+        if (!d)
+            return QStringLiteral("c:0:0");
+        const int pos = d->documentLayout()->hitTest(QPointF(1, ref.page * contentHeight() + 1), Qt::FuzzyHit);
+        return QStringLiteral("c:%1:%2").arg(ref.chapter).arg(qMax(0, pos));
+    }
+
+    PageRef fromPosition(const QString &position) override
+    {
+        const QStringList parts = position.split(QLatin1Char(':'));
+        if (parts.size() < 3 || parts.first() != QLatin1String("c"))
+            return first();
+        const int ch = qBound(0, parts.at(1).toInt(), m_doc->chapterCount() - 1);
+        return {ch, pageOfPosition(ch, parts.at(2).toInt())};
+    }
+
+    double progress(PageRef ref) override
+    {
+        if (!ref.isValid())
+            return 0;
+        const int total = pageTotal();
+        if (total > 1)
+            return double(pageNumber(ref) - 1) / (total - 1);
+        const int n = m_doc->chapterCount();
+        const int pc = qMax(1, pages(ref.chapter));
+        return n > 0 ? (ref.chapter + double(ref.page) / pc) / n : 0;
+    }
+
+    PageRef atProgress(double f) override
+    {
+        f = qBound(0.0, f, 1.0);
+        const int total = pageTotal();
+        if (total > 0) {
+            int index = qRound(f * (total - 1));
+            for (int ch = 0; ch < m_counts.size(); ++ch) {
+                if (index < m_counts.at(ch))
+                    return {ch, index};
+                index -= m_counts.at(ch);
+            }
+            return last();
+        }
+        const double x = f * m_doc->chapterCount();
+        const int ch = qBound(0, int(x), m_doc->chapterCount() - 1);
+        return {ch, qBound(0, int((x - ch) * pages(ch)), qMax(0, pages(ch) - 1))};
+    }
+
+    int pageNumber(PageRef ref) override
+    {
+        int n = 0;
+        for (int ch = 0; ch < ref.chapter; ++ch) {
+            if (m_counts.value(ch) < 0)
+                return -1;
+            n += m_counts.at(ch);
+        }
+        return n + ref.page + 1;
+    }
+
+    int pageTotal() override
+    {
+        int n = 0;
+        for (int c : std::as_const(m_counts)) {
+            if (c < 0)
+                return -1;
+            n += c;
+        }
+        return n;
+    }
+
+    PageRef tocTarget(const TocEntry &e) override
+    {
+        const int ch = qBound(0, e.chapter, m_doc->chapterCount() - 1);
+        QTextDocument *d = doc(ch);
+        if (!d)
+            return {ch, 0};
+        int pos = -1;
+        if (!e.anchor.isEmpty())
+            pos = anchorPosition(d, e.anchor);
+        if (pos < 0 && !e.headingText.isEmpty()) {
+            const QTextCursor c = d->find(e.headingText);
+            if (!c.isNull())
+                pos = c.selectionStart();
+        }
+        return {ch, pos < 0 ? 0 : pageOfPosition(ch, pos)};
+    }
+
+    QString linkAt(PageRef ref, const QPointF &f) override
+    {
+        QTextDocument *d = doc(ref.chapter);
+        if (!d)
+            return {};
+        const QRectF content = contentRect();
+        const QPointF p(f.x() * m_pageSize.width() - content.left(),
+                        f.y() * m_pageSize.height() - content.top() + ref.page * contentHeight());
+        if (p.x() < 0 || p.x() > content.width() || p.y() < ref.page * contentHeight()
+            || p.y() > (ref.page + 1) * contentHeight())
+            return {};
+        return d->documentLayout()->anchorAt(p);
+    }
+
+    PageRef followLink(PageRef from, const QString &href) override
+    {
+        int ch = from.chapter;
+        QString anchor;
+        if (!m_doc->resolveLink(from.chapter, href, &ch, &anchor))
+            return {};
+        TocEntry e;
+        e.chapter = ch;
+        e.anchor = anchor;
+        return tocTarget(e);
+    }
+
+    QList<SearchHit> search(const QString &text) override
+    {
+        QList<SearchHit> hits;
+        if (text.trimmed().isEmpty())
+            return hits;
+        for (int ch = 0; ch < m_doc->chapterCount() && hits.size() < 500; ++ch) {
+            QTextDocument *d = doc(ch);
+            if (!d)
+                continue;
+            QTextCursor c(d);
+            while (hits.size() < 500) {
+                c = d->find(text, c);
+                if (c.isNull())
+                    break;
+                const QString block = c.block().text();
+                const int at = c.selectionStart() - c.block().position();
+                const int from = qMax(0, at - 40);
+                QString snip = block.mid(from, 100).simplified();
+                if (from > 0)
+                    snip.prepend(QStringLiteral("…"));
+                SearchHit h;
+                h.position = QStringLiteral("c:%1:%2").arg(ch).arg(c.selectionStart());
+                h.snippet = snip;
+                h.where = chapterTitle({ch, 0});
+                hits << h;
+            }
+        }
+        return hits;
+    }
+
+    void setHighlight(const QString &text) override
+    {
+        if (m_highlight == text)
+            return;
+        m_highlight = text;
+        m_cache.clear();
+        m_cacheOrder.clear();
+        Q_EMIT pageReady();
+    }
+
+    QString snippet(PageRef ref) override
+    {
+        QTextDocument *d = doc(ref.chapter);
+        if (!d)
+            return {};
+        const int start = d->documentLayout()->hitTest(QPointF(1, ref.page * contentHeight() + 1), Qt::FuzzyHit);
+        QTextCursor c(d);
+        c.setPosition(qMax(0, start));
+        c.movePosition(QTextCursor::NextWord, QTextCursor::KeepAnchor, 10);
+        QString s = c.selectedText().simplified();
+        if (s.size() > 70)
+            s = s.left(70) + QStringLiteral("…");
+        return s;
+    }
+
+    void setBusy(bool busy) override { m_busy = busy; }
+
+private:
+    QRectF contentRect() const
+    {
+        static const double side[3] = {0.06, 0.09, 0.13};
+        const qreal mx = qRound(m_pageSize.width() * side[m_settings.margins]);
+        const qreal top = qRound(qMax<qreal>(28, m_pageSize.height() * 0.07));
+        const qreal bottom = qRound(qMax<qreal>(30, m_pageSize.height() * 0.075));
+        return QRectF(mx, top, m_pageSize.width() - 2 * mx, m_pageSize.height() - top - bottom);
+    }
+    qreal contentHeight() const { return contentRect().height(); }
+
+    void relayout()
+    {
+        m_docs.clear();
+        m_lru.clear();
+        m_cache.clear();
+        m_cacheOrder.clear();
+        m_counts = QList<int>(m_doc->chapterCount(), -1);
+        if (m_pageSize.isEmpty())
+            return;
+        m_paginate.start();
+        Q_EMIT layoutChanged();
+    }
+
+    QTextDocument *doc(int ch)
+    {
+        if (ch < 0 || ch >= m_doc->chapterCount() || m_pageSize.isEmpty())
+            return nullptr;
+        auto it = m_docs.find(ch);
+        if (it != m_docs.end()) {
+            m_lru.removeAll(ch);
+            m_lru << ch;
+            return it->second.get();
+        }
+        auto d = build(ch);
+        QTextDocument *raw = d.get();
+        m_docs.emplace(ch, std::move(d));
+        m_lru << ch;
+        while (m_lru.size() > 6) {
+            const int drop = m_lru.takeFirst();
+            m_docs.erase(drop);
+        }
+        m_counts[ch] = qMax(1, raw->pageCount());
+        return raw;
+    }
+
+    std::unique_ptr<QTextDocument> build(int ch) const
+    {
+        const bool keep = m_settings.publisherStyles;
+        auto d = std::make_unique<ChapterDocument>(m_doc.get(), ch, keep);
+        d->setUndoRedoEnabled(false);
+        QFont font(m_settings.effectiveFont());
+        font.setPixelSize(m_settings.fontSize);
+        font.setStyleStrategy(QFont::PreferAntialias);
+        font.setHintingPreference(QFont::PreferNoHinting);
+        d->setDefaultFont(font);
+        d->setDefaultStyleSheet(QStringLiteral("a { color: %1; text-decoration: none; } h1, h2, h3 { text-align: center; } "
+                                               "p { margin-top: 0; margin-bottom: 0.35em; } img { }")
+                                    .arg(m_settings.link().name()));
+        const QRectF content = contentRect();
+        d->setDocumentMargin(0);
+        d->setPageSize(content.size());
+        d->setHtml(cleanHtml(m_doc->chapterHtml(ch), keep));
+        normalize(d.get(), content.size());
+        return d;
+    }
+
+    // Applies the reading settings on top of the book's own formatting.
+    void normalize(QTextDocument *d, const QSizeF &content) const
+    {
+        QTextCursor cursor(d);
+        cursor.beginEditBlock();
+        const QColor ink = m_settings.ink();
+        const QColor link = m_settings.link();
+        for (QTextBlock block = d->begin(); block.isValid(); block = block.next()) {
+            QTextBlockFormat bf = block.blockFormat();
+            bool changed = false;
+            if (bf.background().style() != Qt::NoBrush) {
+                bf.clearBackground();
+                changed = true;
+            }
+            const bool heading = bf.headingLevel() > 0;
+            if (!heading) {
+                bf.setLineHeight(m_settings.lineHeight * 100, QTextBlockFormat::ProportionalHeight);
+                changed = true;
+                const Qt::Alignment a = bf.alignment() & Qt::AlignHorizontal_Mask;
+                if (m_settings.justify && (a == Qt::AlignLeft || a == Qt::AlignLeading || a == 0 || a == (Qt::AlignLeft | Qt::AlignAbsolute)))
+                    bf.setAlignment(Qt::AlignJustify);
+                else if (!m_settings.justify && a == Qt::AlignJustify)
+                    bf.setAlignment(Qt::AlignLeft);
+            }
+            if (changed) {
+                QTextCursor bc(block);
+                bc.setBlockFormat(bf);
+            }
+            for (auto it = block.begin(); !it.atEnd(); ++it) {
+                const QTextFragment frag = it.fragment();
+                if (!frag.isValid())
+                    continue;
+                QTextCharFormat cf = frag.charFormat();
+                QTextCursor fc(d);
+                fc.setPosition(frag.position());
+                fc.setPosition(frag.position() + frag.length(), QTextCursor::KeepAnchor);
+                if (cf.isImageFormat()) {
+                    QTextImageFormat img = cf.toImageFormat();
+                    const QImage pic = d->resource(QTextDocument::ImageResource, QUrl(img.name())).value<QImage>();
+                    if (pic.isNull())
+                        continue;
+                    QSizeF natural(img.width() > 0 ? img.width() : pic.width(), img.height() > 0 ? img.height() : pic.height());
+                    if (img.width() > 0 && img.height() <= 0)
+                        natural.setHeight(pic.height() * img.width() / qMax(1, pic.width()));
+                    if (img.height() > 0 && img.width() <= 0)
+                        natural.setWidth(pic.width() * img.height() / qMax(1, pic.height()));
+                    // Large pictures fill the page width (scaled down to fit the page).
+                    QSizeF fit = natural;
+                    if (natural.width() > content.width() * 0.5 || natural.height() > content.height() * 0.5)
+                        fit = natural.scaled(content.width(), content.height() * 0.96, Qt::KeepAspectRatio);
+                    img.setWidth(fit.width());
+                    img.setHeight(fit.height());
+                    fc.setCharFormat(img);
+                    continue;
+                }
+                QTextCharFormat nf = cf;
+                if (cf.isAnchor() && !cf.anchorHref().isEmpty())
+                    nf.setForeground(link);
+                else
+                    nf.setForeground(ink);
+                nf.clearBackground();
+                if (!m_settings.publisherStyles) {
+                    nf.clearProperty(QTextFormat::FontFamilies);
+                    nf.clearProperty(QTextFormat::FontPointSize);
+                    nf.clearProperty(QTextFormat::FontPixelSize);
+                    nf.clearProperty(QTextFormat::FontStyleHint);
+                }
+                if (nf != cf)
+                    fc.setCharFormat(nf);
+            }
+        }
+        cursor.endEditBlock();
+    }
+
+    int pages(int ch)
+    {
+        if (ch < 0 || ch >= m_counts.size())
+            return 0;
+        if (m_counts.at(ch) < 0)
+            doc(ch);
+        return qMax(0, m_counts.value(ch));
+    }
+
+    int pageOfPosition(int ch, int pos)
+    {
+        QTextDocument *d = doc(ch);
+        if (!d)
+            return 0;
+        pos = qBound(0, pos, d->characterCount() - 1);
+        const QTextBlock b = d->findBlock(pos);
+        if (!b.isValid())
+            return 0;
+        qreal y = d->documentLayout()->blockBoundingRect(b).top();
+        if (const QTextLayout *l = b.layout()) {
+            const QTextLine line = l->lineForTextPosition(pos - b.position());
+            if (line.isValid())
+                y += line.y();
+        }
+        return qBound(0, int((y + 1) / contentHeight()), qMax(0, pages(ch) - 1));
+    }
+
+    static int anchorPosition(QTextDocument *d, const QString &anchor)
+    {
+        for (QTextBlock b = d->begin(); b.isValid(); b = b.next()) {
+            for (auto it = b.begin(); !it.atEnd(); ++it) {
+                const QTextFragment f = it.fragment();
+                if (f.isValid() && f.charFormat().anchorNames().contains(anchor))
+                    return f.position();
+            }
+        }
+        return -1;
+    }
+
+    void countNext()
+    {
+        if (m_busy)
+            return;
+        for (int ch = 0; ch < m_counts.size(); ++ch) {
+            if (m_counts.at(ch) >= 0)
+                continue;
+            if (m_docs.count(ch) == 0) {
+                // Count without keeping the document (unless it is cached already).
+                auto d = build(ch);
+                m_counts[ch] = qMax(1, d->pageCount());
+            } else {
+                m_counts[ch] = qMax(1, m_docs.at(ch)->pageCount());
+            }
+            return;
+        }
+        m_paginate.stop();
+        Q_EMIT countChanged();
+    }
+
+    QImage render(PageRef ref, const QSize &px)
+    {
+        QImage img(px, QImage::Format_ARGB32_Premultiplied);
+        img.setDevicePixelRatio(m_dpr);
+        QPainter p(&img);
+        p.setRenderHint(QPainter::Antialiasing);
+        p.setRenderHint(QPainter::TextAntialiasing);
+        p.setRenderHint(QPainter::SmoothPixmapTransform);
+        const QSizeF logical(px.width() / m_dpr, px.height() / m_dpr);
+        fillPaper(p, QRectF(QPointF(0, 0), logical), m_settings.paper());
+        // The page is drawn for m_pageSize; scale when asked for another size.
+        p.scale(logical.width() / m_pageSize.width(), logical.height() / m_pageSize.height());
+        QTextDocument *d = doc(ref.chapter);
+        if (!d)
+            return img;
+        const QRectF content = contentRect();
+        const qreal ch = contentHeight();
+        QAbstractTextDocumentLayout::PaintContext ctx;
+        ctx.palette.setColor(QPalette::Text, m_settings.ink());
+        ctx.palette.setColor(QPalette::Link, m_settings.link());
+        ctx.clip = QRectF(0, ref.page * ch, content.width() + 2, ch);
+        if (!m_highlight.isEmpty()) {
+            const int start = d->documentLayout()->hitTest(QPointF(0, ref.page * ch), Qt::FuzzyHit);
+            const int end = d->documentLayout()->hitTest(QPointF(content.width(), (ref.page + 1) * ch - 1), Qt::FuzzyHit);
+            QTextCursor c(d);
+            c.setPosition(qMax(0, start - 200));
+            while (true) {
+                c = d->find(m_highlight, c);
+                if (c.isNull() || c.selectionStart() > end + 1)
+                    break;
+                QAbstractTextDocumentLayout::Selection sel;
+                sel.cursor = c;
+                QColor mark = m_settings.theme == ReaderSettings::Night ? QColor(200, 160, 40, 120) : QColor(255, 214, 60, 150);
+                sel.format.setBackground(mark);
+                ctx.selections << sel;
+            }
+        }
+        p.save();
+        p.translate(content.left(), content.top() - ref.page * ch);
+        p.setClipRect(ctx.clip);
+        d->documentLayout()->draw(&p, ctx);
+        p.restore();
+        // Running head and page number.
+        QFont small(m_settings.effectiveFont());
+        small.setPixelSize(qMax(9, int(m_settings.fontSize * 0.68)));
+        small.setItalic(true);
+        p.setFont(small);
+        QColor dim = m_settings.ink();
+        dim.setAlphaF(0.5f);
+        p.setPen(dim);
+        const QString head = chapterTitle(ref);
+        const QFontMetricsF fm(small);
+        if (ref.page > 0 && !head.isEmpty())
+            p.drawText(QRectF(content.left(), content.top() * 0.35, content.width(), fm.height()), Qt::AlignCenter,
+                       fm.elidedText(head, Qt::ElideRight, content.width()));
+        const int number = pageNumber(ref);
+        small.setItalic(false);
+        p.setFont(small);
+        if (number > 0)
+            p.drawText(QRectF(content.left(), m_pageSize.height() - (m_pageSize.height() - content.bottom()) * 0.62, content.width(), fm.height()),
+                       Qt::AlignCenter, QString::number(number));
+        return img;
+    }
+
+    ReaderSettings m_settings;
+    QSizeF m_pageSize;
+    qreal m_dpr = 1;
+    QList<int> m_counts;
+    std::map<int, std::unique_ptr<QTextDocument>> m_docs;
+    QList<int> m_lru;
+    QHash<QString, QImage> m_cache;
+    QStringList m_cacheOrder;
+    QTimer m_paginate;
+    QString m_highlight;
+    bool m_busy = false;
+};
+
 } // namespace DBooks
 
 #include "pageprovider.moc"
