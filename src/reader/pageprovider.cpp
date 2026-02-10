@@ -677,6 +677,301 @@ private:
     bool m_busy = false;
 };
 
+// ---- fixed layout ---------------------------------------------------------------
+
+class RenderThread : public QThread
+{
+    Q_OBJECT
+public:
+    explicit RenderThread(BookDocument *doc, QObject *parent)
+        : QThread(parent)
+        , m_doc(doc)
+    {
+    }
+
+    ~RenderThread() override
+    {
+        {
+            QMutexLocker lock(&m_lock);
+            m_stop = true;
+            m_cond.wakeAll();
+        }
+        wait();
+    }
+
+    // The newest request is served first; older ones may be dropped.
+    void request(int page, const QSize &size, int generation)
+    {
+        QMutexLocker lock(&m_lock);
+        for (auto it = m_queue.begin(); it != m_queue.end();) {
+            if (it->page == page)
+                it = m_queue.erase(it);
+            else
+                ++it;
+        }
+        m_queue.push_back({page, size, generation});
+        m_cond.wakeAll();
+    }
+
+    void setNightInk(const QColor &paper, const QColor &ink, bool invert)
+    {
+        QMutexLocker lock(&m_lock);
+        m_paper = paper;
+        m_ink = ink;
+        m_invert = invert;
+    }
+
+Q_SIGNALS:
+    void rendered(int page, const QSize &size, int generation, const QImage &image);
+
+protected:
+    void run() override
+    {
+        while (true) {
+            Job job;
+            bool invert;
+            QColor paper, ink;
+            {
+                QMutexLocker lock(&m_lock);
+                while (!m_stop && m_queue.empty())
+                    m_cond.wait(&m_lock);
+                if (m_stop)
+                    return;
+                job = m_queue.back();
+                m_queue.pop_back();
+                invert = m_invert;
+                paper = m_paper;
+                ink = m_ink;
+            }
+            QImage img;
+            {
+                QMutexLocker lock(m_doc->mutex());
+                img = m_doc->renderPage(job.page, job.size);
+            }
+            if (invert && !img.isNull()) {
+                // Light pages become the night paper, dark text the night ink.
+                img = img.convertToFormat(QImage::Format_ARGB32);
+                for (int y = 0; y < img.height(); ++y) {
+                    QRgb *line = reinterpret_cast<QRgb *>(img.scanLine(y));
+                    for (int x = 0; x < img.width(); ++x) {
+                        const QRgb c = line[x];
+                        const double l = (qRed(c) * 0.299 + qGreen(c) * 0.587 + qBlue(c) * 0.114) / 255.0;
+                        const double t = 1.0 - l;
+                        line[x] = qRgb(int(paper.red() + (ink.red() - paper.red()) * t),
+                                       int(paper.green() + (ink.green() - paper.green()) * t),
+                                       int(paper.blue() + (ink.blue() - paper.blue()) * t));
+                    }
+                }
+            }
+            Q_EMIT rendered(job.page, job.size, job.generation, img);
+        }
+    }
+
+private:
+    struct Job {
+        int page = 0;
+        QSize size;
+        int generation = 0;
+    };
+    BookDocument *m_doc;
+    QMutex m_lock;
+    QWaitCondition m_cond;
+    std::deque<Job> m_queue;
+    bool m_stop = false;
+    bool m_invert = false;
+    QColor m_paper, m_ink;
+};
+
+class FixedProvider : public PageProvider
+{
+public:
+    explicit FixedProvider(std::shared_ptr<BookDocument> doc, QObject *parent)
+        : PageProvider(std::move(doc), parent)
+        , m_thread(new RenderThread(m_doc.get(), this))
+    {
+        connect(m_thread, &RenderThread::rendered, this, [this](int page, const QSize &size, int gen, const QImage &img) {
+            m_pending.remove(page);
+            if (gen != m_generation || img.isNull())
+                return;
+            m_cache.insert(page, img);
+            m_requested.insert(page, size);
+            m_order.removeAll(page);
+            m_order << page;
+            while (m_order.size() > 16)
+                m_cache.remove(m_order.takeFirst());
+            Q_EMIT pageReady();
+        }, Qt::QueuedConnection);
+        m_thread->start(QThread::LowPriority);
+    }
+
+    bool isFixed() const override { return true; }
+
+    void setSettings(const ReaderSettings &s) override
+    {
+        const bool invert = s.invertFixedAtNight && s.theme == ReaderSettings::Night;
+        const bool changed = invert != m_invert;
+        m_settings = s;
+        m_invert = invert;
+        m_thread->setNightInk(s.paper(), s.ink(), invert);
+        if (changed) {
+            ++m_generation;
+            m_cache.clear();
+            m_order.clear();
+            m_pending.clear();
+            Q_EMIT pageReady();
+        }
+    }
+
+    void setPageSize(const QSizeF &size, qreal dpr) override
+    {
+        m_pageSize = size;
+        m_dpr = dpr;
+    }
+
+    qreal aspect(PageRef p) const override
+    {
+        const QSizeF s = m_doc->pageSize(qMax(0, p.page));
+        return s.height() > 0 ? s.width() / s.height() : 0.7;
+    }
+
+    PageRef first() const override { return {0, 0}; }
+    PageRef last() const override { return {0, m_doc->pageCount() - 1}; }
+    PageRef next(PageRef p) override { return p.page + 1 < m_doc->pageCount() ? PageRef{0, p.page + 1} : PageRef{}; }
+    PageRef prev(PageRef p) override { return p.page > 0 ? PageRef{0, p.page - 1} : PageRef{}; }
+
+    QImage image(PageRef ref, const QSize &px) override
+    {
+        if (!ref.isValid() || ref.page >= m_doc->pageCount())
+            return {};
+        // Neighbours first: the newest request (this page) is rendered first.
+        for (int d : {3, 2, -2, 1, -1})
+            want(ref.page + d, px);
+        auto it = m_cache.constFind(ref.page);
+        QImage img;
+        if (it != m_cache.constEnd()) {
+            img = *it;
+            const QSize got = img.size();
+            const bool sharp = qAbs(got.width() - px.width()) <= 2 || qAbs(got.height() - px.height()) <= 2;
+            if (!sharp)
+                want(ref.page, px, true);
+        } else {
+            want(ref.page, px, true);
+        }
+        if (!img.isNull() && m_hits.contains(ref.page)) {
+            img = img.copy();
+            QPainter p(&img);
+            p.setPen(Qt::NoPen);
+            p.setBrush(QColor(255, 214, 60, 110));
+            for (const QRectF &r : m_hits.value(ref.page))
+                p.drawRect(QRectF(r.x() * img.width(), r.y() * img.height(), r.width() * img.width(), r.height() * img.height()));
+        }
+        return img;
+    }
+
+    QString position(PageRef ref) override { return QStringLiteral("p:%1").arg(qMax(0, ref.page)); }
+
+    PageRef fromPosition(const QString &position) override
+    {
+        if (!position.startsWith(QLatin1String("p:")))
+            return first();
+        return {0, qBound(0, position.mid(2).toInt(), m_doc->pageCount() - 1)};
+    }
+
+    double progress(PageRef ref) override
+    {
+        const int n = m_doc->pageCount();
+        return n > 1 ? double(ref.page) / (n - 1) : 0;
+    }
+
+    PageRef atProgress(double f) override
+    {
+        return {0, qBound(0, qRound(f * (m_doc->pageCount() - 1)), m_doc->pageCount() - 1)};
+    }
+
+    int pageNumber(PageRef ref) override { return ref.page + 1; }
+    int pageTotal() override { return m_doc->pageCount(); }
+
+    PageRef tocTarget(const TocEntry &e) override
+    {
+        return {0, qBound(0, e.page, m_doc->pageCount() - 1)};
+    }
+
+    QList<SearchHit> search(const QString &text) override
+    {
+        QList<SearchHit> hits;
+        m_hits.clear();
+        if (text.trimmed().isEmpty()) {
+            Q_EMIT pageReady();
+            return hits;
+        }
+        for (int i = 0; i < m_doc->pageCount() && hits.size() < 500; ++i) {
+            QList<QRectF> rects;
+            {
+                QMutexLocker lock(m_doc->mutex());
+                rects = m_doc->search(i, text);
+            }
+            if (rects.isEmpty())
+                continue;
+            m_hits.insert(i, rects);
+            SearchHit h;
+            h.position = QStringLiteral("p:%1").arg(i);
+            h.where = PageProvider::tr("Page %1").arg(i + 1);
+            h.snippet = rects.size() == 1 ? PageProvider::tr("1 match") : PageProvider::tr("%1 matches").arg(rects.size());
+            hits << h;
+        }
+        Q_EMIT pageReady();
+        return hits;
+    }
+
+    void setHighlight(const QString &text) override
+    {
+        if (text.isEmpty() && !m_hits.isEmpty()) {
+            m_hits.clear();
+            Q_EMIT pageReady();
+        }
+    }
+
+    QString snippet(PageRef ref) override { return PageProvider::tr("Page %1").arg(ref.page + 1); }
+
+private:
+    void want(int page, const QSize &px, bool force = false)
+    {
+        if (page < 0 || page >= m_doc->pageCount())
+            return;
+        if (!force && (m_cache.contains(page) || m_pending.contains(page)))
+            return;
+        if (m_pending.contains(page) && m_pendingSize.value(page) == px && !force)
+            return;
+        if (force && m_pending.contains(page) && m_pendingSize.value(page) == px)
+            return;
+        m_pending.insert(page);
+        m_pendingSize.insert(page, px);
+        m_thread->request(page, px, m_generation);
+    }
+
+    RenderThread *m_thread;
+    ReaderSettings m_settings;
+    QSizeF m_pageSize;
+    qreal m_dpr = 1;
+    bool m_invert = false;
+    int m_generation = 0;
+    QHash<int, QImage> m_cache;
+    QHash<int, QSize> m_requested;
+    QList<int> m_order;
+    QSet<int> m_pending;
+    QHash<int, QSize> m_pendingSize;
+    QHash<int, QList<QRectF>> m_hits;
+};
+
+} // namespace
+
+PageProvider *PageProvider::create(std::shared_ptr<BookDocument> doc, QObject *parent)
+{
+    if (doc->layout() == BookDocument::Layout::Fixed)
+        return new FixedProvider(std::move(doc), parent);
+    return new ReflowProvider(std::move(doc), parent);
+}
+
 } // namespace DBooks
 
 #include "pageprovider.moc"
