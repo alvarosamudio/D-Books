@@ -368,4 +368,341 @@ void BookView::startTurn(bool forward)
     m_anim.start();
 }
 
+void BookView::finishTurn()
+{
+    if (!m_turning)
+        return;
+    m_turning = false;
+    m_useCorner = false;
+    const bool showB = m_t > 0.5;
+    if (m_provider)
+        m_provider->setBusy(false);
+    setCurrentSpread(showB ? m_b : m_a);
+    if (m_queued > 0) {
+        --m_queued;
+        startTurn(true);
+    } else if (m_queued < 0) {
+        ++m_queued;
+        startTurn(false);
+    }
+}
+
+QPointF BookView::cornerPath(qreal t) const
+{
+    const QRectF &r = m_rightRect;
+    const QPointF c = m_cornerTop ? r.topRight() : r.bottomRight();
+    const qreal lift = r.height() * 0.14 * std::sin(M_PI * t);
+    return constrain(QPointF(c.x() - 2 * r.width() * t, m_cornerTop ? c.y() + lift : c.y() - lift));
+}
+
+// The paper cannot stretch: the corner stays within reach of the spine.
+QPointF BookView::constrain(QPointF p) const
+{
+    const QRectF &r = m_rightRect;
+    const qreal w = r.width();
+    const QPointF near = m_cornerTop ? r.topLeft() : r.bottomLeft();
+    const QPointF far = m_cornerTop ? r.bottomLeft() : r.topLeft();
+    QPointF v = p - near;
+    qreal len = std::hypot(v.x(), v.y());
+    if (len > w)
+        p = near + v * (w / len);
+    const qreal diag = std::hypot(w, r.height());
+    v = p - far;
+    len = std::hypot(v.x(), v.y());
+    if (len > diag)
+        p = far + v * (diag / len);
+    return p;
+}
+
+qreal BookView::tFromPoint(const QPointF &p) const
+{
+    const QRectF &r = m_rightRect;
+    return qBound<qreal>(0, (r.right() - p.x()) / (2 * r.width()), 1);
+}
+
+// ---- painting ------------------------------------------------------------------
+
+QImage BookView::pageImage(PageRef ref, const QRectF &rect)
+{
+    if (!m_provider || !ref.isValid())
+        return {};
+    const qreal dpr = devicePixelRatioF();
+    return m_provider->image(ref, (rect.size() * dpr).toSize());
+}
+
+BookView::Face BookView::faceFor(const Spread &s, bool right) const
+{
+    const PageRef r = right ? s.right : s.left;
+    if (r.isValid())
+        return Face::Page;
+    // An empty left page at the start is the inside of the cover.
+    return right ? Face::Blank : Face::Endpaper;
+}
+
+void BookView::paintFace(QPainter &p, const QRectF &rect, PageRef ref, Face face)
+{
+    if (face == Face::Endpaper) {
+        QColor end = m_board.lighter(135);
+        p.fillRect(rect, end);
+        // Marbled endpaper hint: soft diagonal stripes.
+        p.save();
+        p.setClipRect(rect);
+        QColor stripe = m_board.lighter(160);
+        stripe.setAlpha(40);
+        p.setPen(QPen(stripe, rect.width() / 30));
+        for (qreal x = rect.left() - rect.height(); x < rect.right(); x += rect.width() / 9)
+            p.drawLine(QPointF(x, rect.bottom()), QPointF(x + rect.height(), rect.top()));
+        p.restore();
+        return;
+    }
+    p.fillRect(rect, m_settings.paper());
+    if (face == Face::Blank)
+        return;
+    const QImage img = pageImage(ref, rect);
+    if (img.isNull()) {
+        // Still being prepared: a faint page number.
+        QColor dim = m_settings.ink();
+        dim.setAlphaF(0.25f);
+        p.setPen(dim);
+        p.drawText(rect, Qt::AlignCenter, QStringLiteral("…"));
+        return;
+    }
+    const qreal dpr = img.devicePixelRatio() > 0 ? img.devicePixelRatio() : 1;
+    QSizeF size = QSizeF(img.size()) / dpr;
+    // Fixed pages keep their own proportions inside the page area.
+    size.scale(rect.size(), Qt::KeepAspectRatio);
+    const QRectF target(rect.center().x() - size.width() / 2, rect.center().y() - size.height() / 2, size.width(), size.height());
+    p.drawImage(target, img);
+}
+
+void BookView::paintDesk(QPainter &p)
+{
+    const QColor desk = m_settings.desk();
+    QRadialGradient g(rect().center(), qMax(width(), height()) * 0.75);
+    g.setColorAt(0, desk.lighter(118));
+    g.setColorAt(1, desk.darker(150));
+    p.fillRect(rect(), g);
+}
+
+void BookView::paintBookBase(QPainter &p, const Spread &s, qreal dx)
+{
+    const qreal progress = m_provider ? m_provider->progress(firstOf(s)) : 0;
+    const QRectF pages = (m_two ? m_leftRect.united(m_rightRect) : m_rightRect).translated(dx, 0);
+    // Cover boards, a little larger than the pages.
+    const QRectF board = pages.adjusted(m_two ? -10 : -4, -8, 10, 8);
+    for (int i = 5; i >= 1; --i) {
+        p.setPen(Qt::NoPen);
+        p.setBrush(QColor(0, 0, 0, 22));
+        p.drawRoundedRect(board.adjusted(-i * 2.0, -i * 1.2, i * 2.0, i * 3.0), 8 + i, 8 + i);
+    }
+    QLinearGradient leather(board.topLeft(), board.bottomRight());
+    leather.setColorAt(0, m_board.lighter(115));
+    leather.setColorAt(1, m_board.darker(130));
+    p.setBrush(leather);
+    p.setPen(QPen(m_board.darker(160), 1));
+    p.drawRoundedRect(board, 6, 6);
+    // Stacks of pages under the open ones: thicker on the side still to read.
+    const qreal maxStack = 7;
+    const qreal leftStack = m_two ? maxStack * qBound(0.0, progress, 1.0) : 0;
+    const qreal rightStack = maxStack * (1 - qBound(0.0, progress, 1.0));
+    const QColor edge = m_settings.paper().darker(112);
+    p.setPen(QPen(edge.darker(115), 0.7));
+    for (int i = int(rightStack); i >= 1; --i) {
+        p.setBrush(i % 2 ? edge : edge.lighter(104));
+        const QRectF r = (m_two ? m_rightRect : m_rightRect).translated(dx + i * 0.9, i * 0.8);
+        p.drawRect(r);
+    }
+    for (int i = int(leftStack); i >= 1 && m_two; --i) {
+        p.setBrush(i % 2 ? edge : edge.lighter(104));
+        p.drawRect(m_leftRect.translated(dx - i * 0.9, i * 0.8));
+    }
+}
+
+void BookView::paintGutter(QPainter &p, qreal dx)
+{
+    if (!m_two) {
+        // Binding shade along the left edge of a single page.
+        const QRectF r = m_rightRect.translated(dx, 0);
+        QLinearGradient g(r.left(), 0, r.left() + r.width() * 0.05, 0);
+        g.setColorAt(0, QColor(0, 0, 0, 60));
+        g.setColorAt(1, QColor(0, 0, 0, 0));
+        p.fillRect(QRectF(r.left(), r.top(), r.width() * 0.05, r.height()), g);
+        return;
+    }
+    const qreal spine = m_rightRect.left() + dx;
+    const qreal w = m_rightRect.width() * 0.09;
+    QLinearGradient l(spine - w, 0, spine, 0);
+    l.setColorAt(0, QColor(0, 0, 0, 0));
+    l.setColorAt(0.7, QColor(0, 0, 0, 30));
+    l.setColorAt(1, QColor(0, 0, 0, 95));
+    p.fillRect(QRectF(spine - w, m_rightRect.top(), w, m_rightRect.height()), l);
+    QLinearGradient r(spine, 0, spine + w, 0);
+    r.setColorAt(0, QColor(0, 0, 0, 80));
+    r.setColorAt(0.12, QColor(255, 255, 255, 30));
+    r.setColorAt(0.3, QColor(0, 0, 0, 22));
+    r.setColorAt(1, QColor(0, 0, 0, 0));
+    p.fillRect(QRectF(spine, m_rightRect.top(), w, m_rightRect.height()), r);
+}
+
+void BookView::paintSpread(QPainter &p, const Spread &s, qreal dx)
+{
+    paintBookBase(p, s, dx);
+    if (m_two)
+        paintFace(p, m_leftRect.translated(dx, 0), s.left, faceFor(s, false));
+    paintFace(p, m_rightRect.translated(dx, 0), s.right, faceFor(s, true));
+    paintGutter(p, dx);
+}
+
+// The page lifted from its corner and folded back over the spine. The fold
+// line is the perpendicular bisector between the resting corner and the
+// dragged one; the lifted part is mirrored across it and shows the back of
+// the sheet (the next left page, or see-through paper on a single page).
+void BookView::paintCurl(QPainter &p, const QPointF &corner)
+{
+    const QRectF r = m_rightRect;
+    const QPointF c = m_cornerTop ? r.topRight() : r.bottomRight();
+    const QPointF d = corner - c;
+    const qreal len = std::hypot(d.x(), d.y());
+
+    // Static parts: A's left page and the book under everything.
+    paintBookBase(p, m_t < 0.5 ? m_a : m_b, 0);
+    if (m_two)
+        paintFace(p, m_leftRect, m_a.left, faceFor(m_a, false));
+    if (len < 0.5) {
+        paintFace(p, r, m_a.right, faceFor(m_a, true));
+        paintGutter(p, 0);
+        return;
+    }
+    const QPointF n = d / len;
+    const QPointF m = (c + corner) / 2;
+    const QPolygonF page{r.topLeft(), r.topRight(), r.bottomRight(), r.bottomLeft()};
+    const QPolygonF lifted = clipHalfPlane(page, m, n, true);
+    const QPolygonF rest = clipHalfPlane(page, m, n, false);
+    // Reflection across the fold line.
+    const qreal k = 2 * dot(m, n);
+    const QTransform reflect(1 - 2 * n.x() * n.x(), -2 * n.x() * n.y(), -2 * n.x() * n.y(), 1 - 2 * n.y() * n.y(),
+                             k * n.x(), k * n.y());
+    const QPolygonF flap = reflect.map(lifted);
+    // The back of the sheet is the mirror image of its front.
+    const QTransform mirror(-1, 0, 0, 1, r.left() + r.right(), 0);
+
+    // 1. The rest of the turning page, still lying flat.
+    p.save();
+    QPainterPath restPath;
+    restPath.addPolygon(rest);
+    p.setClipPath(restPath);
+    paintFace(p, r, m_a.right, faceFor(m_a, true));
+    p.restore();
+
+    // 2. The page revealed underneath, with the shadow of the lifted sheet.
+    p.save();
+    QPainterPath liftedPath;
+    liftedPath.addPolygon(lifted);
+    p.setClipPath(liftedPath);
+    if (m_two)
+        paintFace(p, r, m_b.right, faceFor(m_b, true));
+    else
+        paintFace(p, r, m_b.right, faceFor(m_b, true));
+    const qreal shadowLen = qMin(len * 0.35, r.width() * 0.3) + 6;
+    QLinearGradient under(m, m - n * shadowLen);
+    under.setColorAt(0, QColor(0, 0, 0, 120));
+    under.setColorAt(1, QColor(0, 0, 0, 0));
+    p.fillRect(r, under);
+    p.restore();
+
+    paintGutter(p, 0);
+
+    // 3. Soft shadow cast by the flap.
+    const qreal fade = m_two ? 1.0 : 1.0 - smoothstep(0.78, 1.0, m_t);
+    p.save();
+    p.setPen(Qt::NoPen);
+    for (int i = 1; i <= 4; ++i) {
+        p.setBrush(QColor(0, 0, 0, int(16 * fade)));
+        p.drawPolygon(flap.translated(n * (i * 1.6) + QPointF(i * 0.8, i * 1.5)));
+    }
+    p.restore();
+
+    // 4. The flap itself.
+    p.save();
+    p.setOpacity(fade);
+    QPainterPath flapPath;
+    flapPath.addPolygon(flap);
+    p.setClipPath(flapPath);
+    p.setTransform(mirror * reflect, true);
+    if (m_two) {
+        paintFace(p, r, m_b.left, faceFor(m_b, false));
+    } else {
+        // Single page: plain paper with the print showing through.
+        p.fillRect(r, m_settings.paper());
+        p.setOpacity(fade * 0.12);
+        paintFace(p, r, m_a.right, faceFor(m_a, true));
+        p.setOpacity(fade);
+    }
+    p.resetTransform();
+    // Shading of the curl: crease at the fold, highlight, then the flat back.
+    const qreal flapLen = qMax<qreal>(10, len / 2);
+    QLinearGradient curl(m, m + n * flapLen);
+    curl.setColorAt(0.0, QColor(0, 0, 0, 80));
+    curl.setColorAt(0.05, QColor(0, 0, 0, 20));
+    curl.setColorAt(0.16, QColor(255, 255, 255, 70));
+    curl.setColorAt(0.45, QColor(255, 255, 255, 10));
+    curl.setColorAt(1.0, QColor(0, 0, 0, 30));
+    p.fillRect(flapPath.boundingRect(), curl);
+    p.restore();
+    // Edge of the paper.
+    p.save();
+    p.setOpacity(fade);
+    p.setPen(QPen(QColor(0, 0, 0, 50), 0.8));
+    p.setBrush(Qt::NoBrush);
+    p.drawPolygon(flap);
+    p.restore();
+}
+
+void BookView::paintEvent(QPaintEvent *)
+{
+    QPainter p(this);
+    p.setRenderHint(QPainter::Antialiasing);
+    p.setRenderHint(QPainter::SmoothPixmapTransform);
+    paintDesk(p);
+    if (!m_provider || m_rightRect.isEmpty())
+        return;
+    if (!m_turning) {
+        paintSpread(p, m_spread, 0);
+        return;
+    }
+    switch (m_settings.turn) {
+    case ReaderSettings::Slide: {
+        const qreal w = width();
+        // A leaves to the left while B comes in from the right.
+        paintSpread(p, m_a, -w * m_t);
+        paintSpread(p, m_b, w * (1 - m_t));
+        break;
+    }
+    case ReaderSettings::Fade:
+        paintSpread(p, m_a, 0);
+        p.setOpacity(m_t);
+        paintSpread(p, m_b, 0);
+        p.setOpacity(1);
+        break;
+    case ReaderSettings::Curl:
+    default:
+        paintCurl(p, m_useCorner ? m_corner : cornerPath(m_t));
+        break;
+    }
+}
+
+// ---- input ---------------------------------------------------------------------
+
+void BookView::mousePressEvent(QMouseEvent *event)
+{
+    setFocus();
+    if (event->button() != Qt::LeftButton)
+        return;
+    m_pressed = true;
+    m_dragging = false;
+    m_panning = false;
+    m_pressPos = event->position();
+    m_lastPos = event->position();
+}
+
 } // namespace DBooks
