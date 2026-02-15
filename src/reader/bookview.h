@@ -1,0 +1,135 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// The open book on the desk: one page or a two-page spread with its covers
+// and page edges. Pages turn with a paper curl that follows the pointer
+// (drag a page corner) or plays by itself (keys, clicks, wheel); slide and
+// fade are the alternatives.
+#pragma once
+
+#include "pageprovider.h"
+#include "readersettings.h"
+
+#include <QElapsedTimer>
+#include <QPointer>
+#include <QTimer>
+#include <QVariantAnimation>
+#include <QWidget>
+
+namespace DBooks {
+
+class BookView : public QWidget
+{
+    Q_OBJECT
+public:
+    explicit BookView(QWidget *parent = nullptr);
+
+    void setProvider(PageProvider *provider, const QColor &boardColor, const QString &position);
+    PageProvider *provider() const { return m_provider; }
+    void setSettings(const ReaderSettings &settings);
+
+    // First page shown (left page of the spread, or the single page).
+    PageRef current() const;
+    // Last page shown (right page of the spread when there is one).
+    PageRef lastShown() const { return m_spread.right.isValid() ? m_spread.right : m_spread.left; }
+    QString currentPosition() const { return m_position; }
+    void goTo(PageRef page);
+    void goToPosition(const QString &position);
+    bool canGoNext() const;
+    bool canGoPrevious() const;
+    bool isTwoPages() const { return m_two; }
+    // Where the (right) page is drawn, in widget coordinates.
+    QRectF pageRect() const { return m_rightRect; }
+
+    // Fixed-layout zoom (1 = whole page).
+    double zoom() const { return m_zoom; }
+    void setZoom(double zoom);
+
+public Q_SLOTS:
+    void next();
+    void previous();
+    void goFirst();
+    void goLast();
+
+Q_SIGNALS:
+    void currentChanged();
+
+protected:
+    void paintEvent(QPaintEvent *event) override;
+    void resizeEvent(QResizeEvent *event) override;
+    void mousePressEvent(QMouseEvent *event) override;
+    void mouseMoveEvent(QMouseEvent *event) override;
+    void mouseReleaseEvent(QMouseEvent *event) override;
+    void wheelEvent(QWheelEvent *event) override;
+    void keyPressEvent(QKeyEvent *event) override;
+    void leaveEvent(QEvent *event) override;
+
+private:
+    struct Spread {
+        PageRef left;
+        PageRef right;
+        bool isValid() const { return left.isValid() || right.isValid(); }
+        bool operator==(const Spread &o) const { return left == o.left && right == o.right; }
+    };
+    enum class Face { Page, Blank, Endpaper };
+
+    Spread spreadAt(PageRef page) const;
+    Spread following(const Spread &s) const;
+    Spread preceding(const Spread &s) const;
+    PageRef firstOf(const Spread &s) const { return s.left.isValid() ? s.left : s.right; }
+
+    void computeGeometry();
+    void applyPageSize();
+    void onLayoutChanged();
+    void setCurrentSpread(const Spread &s);
+
+    // Turning.
+    void startTurn(bool forward);
+    void finishTurn();
+    QPointF cornerPath(qreal t) const;
+    QPointF constrain(QPointF p) const;
+    qreal tFromPoint(const QPointF &p) const;
+
+    // Painting.
+    void paintDesk(QPainter &p);
+    void paintBookBase(QPainter &p, const Spread &s, qreal dx);
+    void paintFace(QPainter &p, const QRectF &rect, PageRef ref, Face face);
+    void paintSpread(QPainter &p, const Spread &s, qreal dx);
+    void paintGutter(QPainter &p, qreal dx);
+    void paintCurl(QPainter &p, const QPointF &corner);
+    QImage pageImage(PageRef ref, const QRectF &rect);
+    Face faceFor(const Spread &s, bool right) const;
+
+    QPointer<PageProvider> m_provider;
+    ReaderSettings m_settings;
+    QColor m_board;
+    Spread m_spread;
+    QString m_position;
+    bool m_two = true;
+    QRectF m_leftRect, m_rightRect; // pages (in single mode only the right one)
+    double m_zoom = 1;
+    QPointF m_pan;
+    QTimer m_resizeTimer;
+
+    // Turn in progress, always seen as "from spread A to spread B" (forward).
+    bool m_turning = false;
+    Spread m_a, m_b;
+    bool m_forward = true;
+    qreal m_t = 0;           // 0 = A shown, 1 = B shown
+    bool m_cornerTop = false;
+    bool m_useCorner = false; // dragged / settling corner instead of the path
+    QPointF m_corner;
+    QPointF m_settleFrom, m_settleTo;
+    QVariantAnimation m_anim;
+    int m_queued = 0;        // turns requested while one is running
+
+    // Pointer.
+    bool m_pressed = false;
+    bool m_dragging = false;
+    bool m_panning = false;
+    bool m_dragForward = true;
+    QPointF m_pressPos;
+    QPointF m_lastPos;
+    QElapsedTimer m_wheelClock;
+    int m_wheelAccum = 0;
+};
+
+} // namespace DBooks
