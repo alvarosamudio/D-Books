@@ -705,4 +705,168 @@ void BookView::mousePressEvent(QMouseEvent *event)
     m_lastPos = event->position();
 }
 
+void BookView::mouseMoveEvent(QMouseEvent *event)
+{
+    const QPointF pos = event->position();
+    if (!m_pressed) {
+        // Hand over page corners, pointer over links.
+        QString link;
+        const QRectF &pageRect = (m_two && m_leftRect.contains(pos)) ? m_leftRect : m_rightRect;
+        const PageRef ref = (m_two && m_leftRect.contains(pos)) ? m_spread.left : m_spread.right;
+        if (m_provider && !m_provider->isFixed() && pageRect.contains(pos) && ref.isValid())
+            link = m_provider->linkAt(ref, QPointF((pos.x() - pageRect.left()) / pageRect.width(), (pos.y() - pageRect.top()) / pageRect.height()));
+        const bool nearCorner = (pos.x() > m_rightRect.right() - m_rightRect.width() * 0.18 && m_rightRect.contains(pos))
+                                || (m_two && pos.x() < m_leftRect.left() + m_leftRect.width() * 0.18 && m_leftRect.contains(pos));
+        setCursor(!link.isEmpty() ? Qt::PointingHandCursor : (nearCorner && m_settings.turn == ReaderSettings::Curl) ? Qt::OpenHandCursor : Qt::ArrowCursor);
+        return;
+    }
+    if (m_zoom > 1.0 && !m_dragging) {
+        m_panning = true;
+        m_pan += pos - m_lastPos;
+        m_lastPos = pos;
+        computeGeometry();
+        update();
+        return;
+    }
+    if (!m_dragging) {
+        if ((pos - m_pressPos).manhattanLength() < 8 || m_turning || m_settings.turn != ReaderSettings::Curl)
+            return;
+        // Which way: grabbing the right page turns forward, the left one back.
+        const qreal mid = m_two ? m_rightRect.left() : m_rightRect.center().x();
+        const bool forward = m_pressPos.x() >= mid;
+        const Spread target = forward ? following(m_spread) : preceding(m_spread);
+        if (!target.isValid())
+            return;
+        m_dragForward = forward;
+        m_forward = forward;
+        m_a = forward ? m_spread : target;
+        m_b = forward ? target : m_spread;
+        m_cornerTop = m_pressPos.y() < m_rightRect.center().y();
+        m_turning = true;
+        m_useCorner = true;
+        m_dragging = true;
+        m_provider->setBusy(true);
+        setCursor(Qt::ClosedHandCursor);
+    }
+    m_corner = constrain(pos);
+    m_t = tFromPoint(m_corner);
+    update();
+}
+
+void BookView::mouseReleaseEvent(QMouseEvent *event)
+{
+    if (event->button() != Qt::LeftButton || !m_pressed)
+        return;
+    m_pressed = false;
+    const QPointF pos = event->position();
+    if (m_panning) {
+        m_panning = false;
+        return;
+    }
+    if (m_dragging) {
+        m_dragging = false;
+        setCursor(Qt::ArrowCursor);
+        // Finish the turn when the page went far enough (or was flicked).
+        const qreal t = tFromPoint(m_corner);
+        const bool flick = m_dragForward ? (pos.x() < m_lastPos.x() - 2) : (pos.x() > m_lastPos.x() + 2);
+        const bool complete = m_dragForward ? (t > 0.3 || (flick && t > 0.08)) : (t < 0.7 || (flick && t < 0.92));
+        const bool toB = m_dragForward ? complete : !complete;
+        const QRectF &r = m_rightRect;
+        const QPointF c = m_cornerTop ? r.topRight() : r.bottomRight();
+        m_settleFrom = m_corner;
+        m_settleTo = toB ? QPointF(c.x() - 2 * r.width(), c.y()) : c;
+        m_anim.stop();
+        m_anim.setStartValue(0.0);
+        m_anim.setEndValue(1.0);
+        m_anim.setEasingCurve(QEasingCurve::OutCubic);
+        m_anim.setDuration(int(m_settings.turnMs * 0.6));
+        m_anim.start();
+        return;
+    }
+    // A plain click: follow a link, or turn towards the side clicked.
+    if ((pos - m_pressPos).manhattanLength() < 8 && m_provider && !m_turning) {
+        const bool onLeft = m_two && m_leftRect.contains(pos);
+        const QRectF &pageRect = onLeft ? m_leftRect : m_rightRect;
+        const PageRef ref = onLeft ? m_spread.left : m_spread.right;
+        if (pageRect.contains(pos) && ref.isValid() && !m_provider->isFixed()) {
+            const QString href = m_provider->linkAt(ref, QPointF((pos.x() - pageRect.left()) / pageRect.width(), (pos.y() - pageRect.top()) / pageRect.height()));
+            if (!href.isEmpty()) {
+                const PageRef target = m_provider->followLink(ref, href);
+                if (target.isValid()) {
+                    goTo(target);
+                } else {
+                    const QUrl url(href);
+                    if (url.scheme() == QLatin1String("http") || url.scheme() == QLatin1String("https") || url.scheme() == QLatin1String("mailto"))
+                        QDesktopServices::openUrl(url);
+                }
+                return;
+            }
+        }
+        if (m_zoom > 1.0)
+            return;
+        const qreal mid = m_two ? m_rightRect.left() : m_rightRect.center().x();
+        if (pos.x() >= mid)
+            next();
+        else
+            previous();
+    }
+}
+
+void BookView::wheelEvent(QWheelEvent *event)
+{
+    if (event->modifiers() & Qt::ControlModifier) {
+        if (m_provider && m_provider->isFixed())
+            setZoom(m_zoom * (event->angleDelta().y() > 0 ? 1.15 : 1 / 1.15));
+        return;
+    }
+    if (m_zoom > 1.0) {
+        m_pan += QPointF(event->angleDelta().x(), event->angleDelta().y()) * 0.6;
+        computeGeometry();
+        update();
+        return;
+    }
+    m_wheelAccum += event->angleDelta().y() != 0 ? event->angleDelta().y() : event->angleDelta().x();
+    // One turn per notch; touchpads send many small steps.
+    if (qAbs(m_wheelAccum) >= 120) {
+        if (m_wheelAccum < 0)
+            next();
+        else
+            previous();
+        m_wheelAccum = 0;
+    }
+}
+
+void BookView::keyPressEvent(QKeyEvent *event)
+{
+    switch (event->key()) {
+    case Qt::Key_Right:
+    case Qt::Key_PageDown:
+    case Qt::Key_Space:
+    case Qt::Key_Down:
+        next();
+        break;
+    case Qt::Key_Left:
+    case Qt::Key_PageUp:
+    case Qt::Key_Backspace:
+    case Qt::Key_Up:
+        previous();
+        break;
+    case Qt::Key_Home:
+        goFirst();
+        break;
+    case Qt::Key_End:
+        goLast();
+        break;
+    default:
+        QWidget::keyPressEvent(event);
+    }
+}
+
+void BookView::leaveEvent(QEvent *event)
+{
+    if (!m_pressed)
+        unsetCursor();
+    QWidget::leaveEvent(event);
+}
+
 } // namespace DBooks
