@@ -873,4 +873,383 @@ void MainWindow::refreshShelf()
     updateLibraryActions();
 }
 
+void MainWindow::updateLibraryActions()
+{
+    if (!m_openAct)
+        return;
+    const QStringList ids = m_shelf->selectedIds();
+    const bool any = !ids.isEmpty();
+    m_openAct->setEnabled(ids.size() == 1);
+    m_infoAct->setEnabled(ids.size() == 1);
+    m_favoriteAct->setEnabled(any);
+    m_finishedAct->setEnabled(any);
+    m_collectionAct->setEnabled(any);
+    m_removeAct->setEnabled(any);
+    bool fav = any, fin = any;
+    for (const QString &id : ids)
+        if (const Book *b = Library::instance()->find(id)) {
+            fav = fav && b->favorite;
+            fin = fin && b->finished;
+        }
+    m_favoriteAct->setChecked(fav);
+    m_favoriteAct->setIcon(themeIcon(fav ? QStringLiteral("favorite-on") : QStringLiteral("favorite")));
+    m_finishedAct->setChecked(fin);
+    bool reading = false;
+    for (const Book &b : Library::instance()->books())
+        reading = reading || b.lastOpened.isValid();
+    m_continueAct->setEnabled(reading);
+}
+
+void MainWindow::addBooks()
+{
+    const QStringList files = QFileDialog::getOpenFileNames(this, tr("Add books"), QSettings().value(QStringLiteral("lastFolder")).toString(),
+                                                            BookDocument::fileFilter());
+    if (files.isEmpty())
+        return;
+    QSettings().setValue(QStringLiteral("lastFolder"), QFileInfo(files.first()).absolutePath());
+    Library::instance()->importPaths(files);
+}
+
+void MainWindow::addFolder()
+{
+    const QString dir = QFileDialog::getExistingDirectory(this, tr("Add a folder of books"), QSettings().value(QStringLiteral("lastFolder")).toString());
+    if (dir.isEmpty())
+        return;
+    QSettings().setValue(QStringLiteral("lastFolder"), dir);
+    Library::instance()->importPaths({dir});
+}
+
+void MainWindow::removeSelected()
+{
+    const QStringList ids = m_shelf->selectedIds();
+    if (ids.isEmpty())
+        return;
+    DDialog dlg(this);
+    dlg.setIcon(themeIcon(QStringLiteral("delete")));
+    if (ids.size() == 1) {
+        const Book *b = Library::instance()->find(ids.first());
+        dlg.setTitle(tr("Remove “%1” from the library?").arg(b ? b->title : QString()));
+    } else {
+        dlg.setTitle(tr("Remove %n book(s) from the library?", nullptr, ids.size()));
+    }
+    dlg.setMessage(tr("Copies kept in the library folder can be deleted too; files elsewhere are never deleted."));
+    dlg.addButton(tr("Cancel"));
+    dlg.addButton(tr("Remove"), false, DDialog::ButtonWarning);
+    dlg.addButton(tr("Remove and delete copies"), false, DDialog::ButtonWarning);
+    const int r = dlg.exec();
+    if (r == 1 || r == 2)
+        Library::instance()->remove(ids, r == 2);
+}
+
+void MainWindow::editSelected()
+{
+    const QStringList ids = m_shelf->selectedIds();
+    if (ids.size() != 1)
+        return;
+    const Book *b = Library::instance()->find(ids.first());
+    if (!b)
+        return;
+    BookInfoDialog dlg(*b, this);
+    if (dlg.exec() == 1) {
+        dlg.apply();
+        m_shelf->invalidateCovers(ids.first());
+    }
+}
+
+void MainWindow::toggleFavorite()
+{
+    const bool on = m_favoriteAct->isChecked();
+    for (const QString &id : m_shelf->selectedIds())
+        if (const Book *b = Library::instance()->find(id)) {
+            Book copy = *b;
+            copy.favorite = on;
+            Library::instance()->update(copy);
+        }
+    updateLibraryActions();
+}
+
+void MainWindow::toggleFinished()
+{
+    const bool on = m_finishedAct->isChecked();
+    for (const QString &id : m_shelf->selectedIds())
+        if (const Book *b = Library::instance()->find(id)) {
+            Book copy = *b;
+            copy.finished = on;
+            if (on && !copy.lastOpened.isValid())
+                copy.lastOpened = QDateTime::currentDateTime();
+            Library::instance()->update(copy);
+        }
+    updateLibraryActions();
+}
+
+void MainWindow::addSelectionToCollection(const QString &name)
+{
+    for (const QString &id : m_shelf->selectedIds())
+        if (const Book *b = Library::instance()->find(id)) {
+            Book copy = *b;
+            if (!copy.collections.contains(name))
+                copy.collections << name;
+            Library::instance()->update(copy);
+        }
+    m_shelves->refresh();
+}
+
+void MainWindow::newCollection(bool addSelection)
+{
+    bool ok = false;
+    const QString name = QInputDialog::getText(this, tr("New collection"), tr("Name"), QLineEdit::Normal, QString(), &ok).trimmed();
+    if (!ok || name.isEmpty())
+        return;
+    Library::instance()->addCollection(name);
+    if (addSelection)
+        addSelectionToCollection(name);
+}
+
+void MainWindow::continueReading()
+{
+    const Book *latest = nullptr;
+    for (const Book &b : Library::instance()->books())
+        if (b.lastOpened.isValid() && (!latest || b.lastOpened > latest->lastOpened))
+            latest = &b;
+    if (latest)
+        openBook(latest->id, true);
+}
+
+void MainWindow::setShowingLibrary(bool library)
+{
+    m_pages->setCurrentIndex(library ? 0 : 1);
+    m_libRibbon->tabStrip()->setVisible(library);
+    m_readRibbon->tabStrip()->setVisible(!library);
+    m_libCenter->place();
+    m_readCenter->place();
+    if (library && m_shelfDirty) {
+        m_shelfDirty = false;
+        m_shelf->invalidateCovers();
+        m_shelves->refresh();
+        refreshShelf();
+    }
+}
+
+void MainWindow::openFromCommandLine(const QStringList &paths)
+{
+    if (paths.isEmpty())
+        return;
+    const QString first = paths.first();
+    const QString canonical = QFileInfo(first).canonicalFilePath();
+    const QString hash = fileHash(first);
+    QStringList toImport;
+    QString openNow;
+    for (const QString &path : paths) {
+        bool known = false;
+        const QString c = QFileInfo(path).canonicalFilePath();
+        for (const Book &b : Library::instance()->books())
+            known = known || QFileInfo(b.path).canonicalFilePath() == c || (path == first && !hash.isEmpty() && b.hash == hash);
+        if (!known)
+            toImport << path;
+    }
+    for (const Book &b : Library::instance()->books())
+        if (QFileInfo(b.path).canonicalFilePath() == canonical || (!hash.isEmpty() && b.hash == hash))
+            openNow = b.id;
+    if (!openNow.isEmpty())
+        QTimer::singleShot(0, this, [this, openNow] { openBook(openNow, false); });
+    else
+        m_pendingOpenHash = hash;
+    if (!toImport.isEmpty())
+        Library::instance()->importPaths(toImport);
+}
+
+// ---- reading -------------------------------------------------------------------
+
+void MainWindow::openBook(const QString &id, bool animate)
+{
+    const Book *found = Library::instance()->find(id);
+    if (!found)
+        return;
+    const Book book = *found;
+    if (!QFileInfo::exists(book.path)) {
+        DMessageManager::instance()->sendMessage(this, themeIcon(QStringLiteral("info")),
+                                                 tr("The file of “%1” is missing: %2").arg(book.title, book.path));
+        return;
+    }
+    QApplication::setOverrideCursor(Qt::WaitCursor);
+    QString error;
+    std::shared_ptr<BookDocument> doc(BookDocument::open(book.path, &error));
+    QApplication::restoreOverrideCursor();
+    if (!doc) {
+        DMessageManager::instance()->sendMessage(this, themeIcon(QStringLiteral("info")),
+                                                 tr("“%1” could not be opened. %2").arg(book.title, error));
+        return;
+    }
+    if (m_provider)
+        closeBook(false);
+    // Picture of the bookcase (below the ribbon) for the opening animation.
+    const int libTop = m_libRibbon->geometry().bottom() + 1;
+    const QRect libArea(0, libTop, m_pages->width(), m_pages->height() - libTop);
+    const QPixmap before = animate ? m_pages->grab(libArea) : QPixmap();
+    const QRect shelfRect = m_shelf->globalRect(id);
+
+    m_doc = doc;
+    m_bookId = id;
+    m_provider = PageProvider::create(doc, this);
+    const bool fixed = m_provider->isFixed();
+    for (QAction *a : std::as_const(m_textActions))
+        a->setEnabled(!fixed);
+    m_fontBox->setEnabled(!fixed);
+    for (QAction *a : std::as_const(m_fixedActions))
+        a->setEnabled(fixed);
+    m_panel->setToc(doc->toc());
+    m_panel->setBookmarks(book.bookmarks);
+    m_panel->setResults(QString(), {});
+    m_bookSearch->clear();
+    m_fontSizeLabel->setText(QStringLiteral("%1 px").arg(m_settings.fontSize));
+    setShowingLibrary(false);
+    // DBOOKS_RIBBON_TAB=<n> shows that ribbon tab (screenshots).
+    m_readRibbon->setCurrentPage(qEnvironmentVariableIntValue("DBOOKS_RIBBON_TAB"));
+    QColor board = book.color.isValid() ? book.color : Covers::colorFor(book.title);
+    board = QColor::fromHslF(board.hslHueF(), qMin(0.55f, board.hslSaturationF()), qMin(0.32f, board.lightnessF()));
+    m_view->setProvider(m_provider, board, book.position);
+    m_view->setFocus();
+
+    Book opened = book;
+    opened.lastOpened = QDateTime::currentDateTime();
+    Library::instance()->update(opened);
+    setWindowTitle(book.title);
+
+    if (animate && !shelfRect.isEmpty()) {
+        const QRect from(m_pages->mapFromGlobal(shelfRect.topLeft()) - QPoint(0, libTop), shelfRect.size());
+        const QRectF page = m_view->pageRect().translated(m_view->mapTo(m_pages, QPoint(0, 0)) - QPoint(0, libTop));
+        const QPixmap cover = m_shelf->coverPixmap(id, int(page.height()));
+        auto *anim = new OpenAnimation(m_pages, before, cover, from, page, m_settings.paper(), board, true);
+        anim->setGeometry(libArea);
+        connect(anim, &OpenAnimation::finished, anim, &QObject::deleteLater);
+        anim->start();
+    }
+}
+
+void MainWindow::closeBook(bool animate)
+{
+    if (!m_provider)
+        return;
+    if (isFullScreen())
+        toggleFullScreen();
+    saveProgress();
+    const QString id = m_bookId;
+    const int readTop = m_readRibbon->geometry().bottom() + 1;
+    const QRect readArea(0, readTop, m_pages->width(), m_pages->height() - readTop);
+    const QPixmap before = animate ? m_pages->grab(readArea) : QPixmap();
+    const QRectF page = m_view->pageRect().translated(m_view->mapTo(m_pages, QPoint(0, 0)) - QPoint(0, readTop));
+    const QColor paper = m_settings.paper();
+    m_view->setProvider(nullptr, QColor(), QString());
+    delete m_provider;
+    m_doc.reset();
+    m_bookId.clear();
+    setWindowTitle(QString());
+    setShowingLibrary(true);
+    m_shelf->setSelectedIds({id});
+    m_shelf->setFocus();
+    if (animate) {
+        const QRect shelfRect = m_shelf->globalRect(id);
+        if (shelfRect.isEmpty())
+            return;
+        const QRect to(m_pages->mapFromGlobal(shelfRect.topLeft()) - QPoint(0, readTop), shelfRect.size());
+        const QPixmap cover = m_shelf->coverPixmap(id, int(page.height()));
+        const Book *b = Library::instance()->find(id);
+        QColor board = b && b->color.isValid() ? b->color.darker(170) : QColor(80, 30, 20);
+        auto *anim = new OpenAnimation(m_pages, before, cover, to, page, paper, board, false);
+        anim->setGeometry(readArea);
+        connect(anim, &OpenAnimation::finished, anim, &QObject::deleteLater);
+        anim->start(650);
+    }
+}
+
+void MainWindow::onPageChanged()
+{
+    if (!m_provider)
+        return;
+    const PageRef cur = m_view->current();
+    const int number = m_provider->pageNumber(cur);
+    const int total = m_provider->pageTotal();
+    const double progress = m_provider->progress(cur);
+    QString text;
+    if (number > 0 && total > 0) {
+        const int shown = qMax(number, m_provider->pageNumber(m_view->lastShown()));
+        text = shown != number ? tr("Pages %1–%2 of %3").arg(number).arg(shown).arg(total) : tr("Page %1 of %2").arg(number).arg(total);
+    } else {
+        text = tr("Counting pages…");
+    }
+    m_pageLabel->setText(QStringLiteral("%1 · %2%").arg(text).arg(qRound(progress * 100)));
+    const QString chapter = m_provider->chapterTitle(cur);
+    m_chapterLabel->setText(chapter);
+    m_panel->setCurrentChapterTitle(chapter);
+    if (!m_slider->isSliderDown())
+        m_slider->setValue(qRound(progress * 1000));
+    m_prevAct->setEnabled(m_view->canGoPrevious());
+    m_nextAct->setEnabled(m_view->canGoNext());
+    // The bookmark button shows whether this page is kept.
+    bool marked = false;
+    if (const Book *b = Library::instance()->find(m_bookId))
+        for (const Bookmark &m : b->bookmarks)
+            marked = marked || m_provider->fromPosition(m.position) == cur
+                     || (m_view->isTwoPages() && m_provider->next(cur) == m_provider->fromPosition(m.position));
+    m_bookmarkAct->setChecked(marked);
+    m_bookmarkAct->setIcon(themeIcon(marked ? QStringLiteral("bookmark-on") : QStringLiteral("bookmark")));
+    m_saveTimer->start();
+}
+
+void MainWindow::saveProgress()
+{
+    if (!m_provider || m_bookId.isEmpty())
+        return;
+    const Book *b = Library::instance()->find(m_bookId);
+    if (!b)
+        return;
+    Book copy = *b;
+    copy.position = m_view->currentPosition();
+    copy.progress = m_provider->progress(m_view->current());
+    copy.lastOpened = QDateTime::currentDateTime();
+    if (!m_view->canGoNext())
+        copy.finished = true;
+    Library::instance()->update(copy);
+}
+
+void MainWindow::toggleBookmark()
+{
+    if (!m_provider)
+        return;
+    const Book *b = Library::instance()->find(m_bookId);
+    if (!b)
+        return;
+    Book copy = *b;
+    const PageRef cur = m_view->current();
+    bool removed = false;
+    for (int i = copy.bookmarks.size() - 1; i >= 0; --i) {
+        const PageRef at = m_provider->fromPosition(copy.bookmarks.at(i).position);
+        if (at == cur || (m_view->isTwoPages() && m_provider->next(cur) == at)) {
+            copy.bookmarks.removeAt(i);
+            removed = true;
+        }
+    }
+    if (!removed) {
+        Bookmark m;
+        m.position = m_view->currentPosition();
+        const QString chapter = m_provider->chapterTitle(cur);
+        const QString words = m_provider->snippet(cur);
+        m.label = chapter.isEmpty() ? words : (words.isEmpty() ? chapter : chapter + QStringLiteral(" — ") + words);
+        m.progress = m_provider->progress(cur);
+        m.created = QDateTime::currentDateTime();
+        copy.bookmarks << m;
+        std::sort(copy.bookmarks.begin(), copy.bookmarks.end(), [](const Bookmark &a, const Bookmark &b) { return a.progress < b.progress; });
+    }
+    Library::instance()->update(copy);
+    m_panel->setBookmarks(copy.bookmarks);
+    onPageChanged();
+}
+
+void MainWindow::applyReaderSettings()
+{
+    m_settings.save();
+    m_fontSizeLabel->setText(QStringLiteral("%1 px").arg(m_settings.fontSize));
+    m_view->setSettings(m_settings);
+}
+
 } // namespace DBooks
