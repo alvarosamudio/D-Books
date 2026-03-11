@@ -265,4 +265,247 @@ QWidget *MainWindow::buildLibraryPage()
     return page;
 }
 
+void MainWindow::buildLibraryRibbon()
+{
+    RibbonPage *home = m_libRibbon->addPage(tr("Home"));
+    RibbonGroup *add = home->addGroup(tr("Add"));
+    QAction *addBooks = action(QStringLiteral("book-add"), tr("Add books…"), tr("Add book files to the library"), QStringLiteral("add-books"));
+    addBooks->setShortcut(QKeySequence::Open);
+    connect(addBooks, &QAction::triggered, this, &MainWindow::addBooks);
+    QAction *addFolder = action(QStringLiteral("folder-add"), tr("Add folder…"), tr("Add every book in a folder and its subfolders"));
+    connect(addFolder, &QAction::triggered, this, &MainWindow::addFolder);
+    add->addLarge(addBooks, 0);
+    add->addLarge(addFolder, 1);
+
+    RibbonGroup *read = home->addGroup(tr("Read"));
+    m_openAct = action(QStringLiteral("book-open"), tr("Open"), tr("Open the selected book"), QStringLiteral("open-book"));
+    connect(m_openAct, &QAction::triggered, this, [this] {
+        const QStringList ids = m_shelf->selectedIds();
+        if (!ids.isEmpty())
+            openBook(ids.first(), true);
+    });
+    m_continueAct = action(QStringLiteral("continue"), tr("Continue reading"), tr("Open the book you read last"), QStringLiteral("continue"));
+    connect(m_continueAct, &QAction::triggered, this, &MainWindow::continueReading);
+    read->addLarge(m_openAct, 0);
+    read->addLarge(m_continueAct, 1);
+
+    RibbonGroup *organise = home->addGroup(tr("Organise"));
+    m_infoAct = action(QStringLiteral("edit-info"), tr("Information…"), tr("See and edit the details of the book"));
+    connect(m_infoAct, &QAction::triggered, this, &MainWindow::editSelected);
+    m_favoriteAct = action(QStringLiteral("favorite"), tr("Favourite"), tr("Add to or remove from your favourites"));
+    m_favoriteAct->setCheckable(true);
+    connect(m_favoriteAct, &QAction::triggered, this, &MainWindow::toggleFavorite);
+    m_finishedAct = action(QStringLiteral("book-open"), tr("Finished"), tr("Mark the book as read to the end"));
+    m_finishedAct->setCheckable(true);
+    connect(m_finishedAct, &QAction::triggered, this, &MainWindow::toggleFinished);
+    m_collectionAct = action(QStringLiteral("collection"), tr("Collection"), tr("Add the selected books to a collection"));
+    auto *collectionMenu = new QMenu(this);
+    m_collectionAct->setMenu(collectionMenu);
+    connect(collectionMenu, &QMenu::aboutToShow, this, [this, collectionMenu] {
+        collectionMenu->clear();
+        for (const QString &c : Library::instance()->collections())
+            collectionMenu->addAction(themeIcon(QStringLiteral("collection")), c, this, [this, c] { addSelectionToCollection(c); });
+        if (!collectionMenu->isEmpty())
+            collectionMenu->addSeparator();
+        collectionMenu->addAction(tr("New collection…"), this, [this] { newCollection(true); });
+    });
+    m_removeAct = action(QStringLiteral("delete"), tr("Remove"), tr("Remove the selected books from the library"));
+    connect(m_removeAct, &QAction::triggered, this, &MainWindow::removeSelected);
+    organise->addSmall(m_infoAct, 0, 0, true);
+    organise->addSmall(m_favoriteAct, 1, 0, true);
+    organise->addSmall(m_finishedAct, 2, 0, true);
+    organise->addSmall(m_collectionAct, 0, 1, true);
+    organise->addSmall(m_removeAct, 1, 1, true);
+
+    RibbonGroup *find = home->addGroup(tr("Find"));
+    m_librarySearch = new DSearchEdit(find);
+    m_librarySearch->setPlaceHolder(tr("Title, author, series or tag"));
+    m_librarySearch->setFixedWidth(240);
+    find->addWidget(m_librarySearch, 0, 0);
+    connect(m_librarySearch, &DSearchEdit::textChanged, this, &MainWindow::refreshShelf);
+    auto *findAct = new QAction(this);
+    findAct->setShortcut(QKeySequence::Find);
+    connect(findAct, &QAction::triggered, this, [this] {
+        if (m_pages->currentIndex() == 0)
+            m_librarySearch->lineEdit()->setFocus();
+        else
+            m_panel->focusSearch(), m_panel->show(), m_contentsAct->setChecked(true);
+    });
+    addAction(findAct);
+
+    // View tab.
+    RibbonPage *view = m_libRibbon->addPage(tr("View"));
+    RibbonGroup *bookcase = view->addGroup(tr("Bookcase"));
+    auto *modeGroup = new QActionGroup(this);
+    m_coversAct = action(QStringLiteral("view-covers"), tr("Covers"), tr("Books show their covers"));
+    m_spinesAct = action(QStringLiteral("view-spines"), tr("Spines"), tr("Books stand side by side showing their spines"));
+    for (QAction *a : {m_coversAct, m_spinesAct}) {
+        a->setCheckable(true);
+        modeGroup->addAction(a);
+    }
+    (m_shelf->mode() == ShelfView::Mode::Covers ? m_coversAct : m_spinesAct)->setChecked(true);
+    connect(m_coversAct, &QAction::triggered, this, [this] {
+        m_shelf->setMode(ShelfView::Mode::Covers);
+        QSettings().setValue(QStringLiteral("shelf/mode"), 0);
+    });
+    connect(m_spinesAct, &QAction::triggered, this, [this] {
+        m_shelf->setMode(ShelfView::Mode::Spines);
+        QSettings().setValue(QStringLiteral("shelf/mode"), 1);
+    });
+    bookcase->addLarge(m_coversAct, 0);
+    bookcase->addLarge(m_spinesAct, 1);
+
+    RibbonGroup *size = view->addGroup(tr("Size"));
+    auto *sizeGroup = new QActionGroup(this);
+    const QStringList sizeNames{tr("Small"), tr("Medium"), tr("Large")};
+    const QStringList sizeIcons{QStringLiteral("size-small"), QStringLiteral("view-covers"), QStringLiteral("size-large")};
+    for (int i = 0; i < 3; ++i) {
+        QAction *a = action(sizeIcons.at(i), sizeNames.at(i));
+        a->setCheckable(true);
+        a->setChecked(m_shelf->sizeLevel() == i);
+        sizeGroup->addAction(a);
+        connect(a, &QAction::triggered, this, [this, i] {
+            m_shelf->setSizeLevel(i);
+            QSettings().setValue(QStringLiteral("shelf/size"), i);
+        });
+        size->addSmall(a, i, 0, true);
+    }
+
+    RibbonGroup *sort = view->addGroup(tr("Sort by"));
+    m_sortGroup = new QActionGroup(this);
+    const QStringList sortNames{tr("Title"), tr("Author"), tr("Recently read"), tr("Recently added")};
+    const QStringList sortIcons{QStringLiteral("sort-title"), QStringLiteral("sort-author"), QStringLiteral("sort-recent"), QStringLiteral("sort-added")};
+    const int sortNow = QSettings().value(QStringLiteral("shelf/sort"), 2).toInt();
+    for (int i = 0; i < 4; ++i) {
+        QAction *a = action(sortIcons.at(i), sortNames.at(i));
+        a->setCheckable(true);
+        a->setData(i);
+        a->setChecked(i == sortNow);
+        m_sortGroup->addAction(a);
+        connect(a, &QAction::triggered, this, [this, i] {
+            QSettings().setValue(QStringLiteral("shelf/sort"), i);
+            refreshShelf();
+        });
+        sort->addSmall(a, i % 3, i / 3, true);
+    }
+
+    RibbonGroup *woodGroup = view->addGroup(tr("Wood"));
+    auto *woods = new QActionGroup(this);
+    for (int i = 0; i < Wood::KindCount; ++i) {
+        QAction *a = action(QStringLiteral("wood"), Wood::name(Wood::Kind(i)));
+        // Swatch of the wood instead of the generic icon.
+        QPixmap swatch(36, 36);
+        swatch.fill(Qt::transparent);
+        {
+            QPainter p(&swatch);
+            p.setRenderHint(QPainter::Antialiasing);
+            QPainterPath path;
+            path.addRoundedRect(QRectF(3, 3, 30, 30), 7, 7);
+            p.setClipPath(path);
+            p.drawImage(QRectF(3, 3, 30, 30), Wood::texture(Wood::Kind(i), true), QRectF(40, 40, 120, 120));
+            p.setClipping(false);
+            p.setPen(QPen(QColor(0, 0, 0, 90), 1.2));
+            p.drawPath(path);
+        }
+        a->setIcon(QIcon(swatch));
+        a->setCheckable(true);
+        a->setChecked(m_shelf->wood() == i);
+        woods->addAction(a);
+        connect(a, &QAction::triggered, this, [this, i] {
+            m_shelf->setWood(Wood::Kind(i));
+            QSettings().setValue(QStringLiteral("shelf/wood"), i);
+        });
+        woodGroup->addSmall(a, i % 3, i / 3, true);
+    }
+
+    RibbonGroup *show = view->addGroup(tr("Show"));
+    m_labelsAct = action(QStringLiteral("titles"), tr("Title plates"), tr("Brass plates with the titles under the covers"));
+    m_labelsAct->setCheckable(true);
+    m_labelsAct->setChecked(m_shelf->showLabels());
+    connect(m_labelsAct, &QAction::toggled, this, [this](bool on) {
+        m_shelf->setShowLabels(on);
+        QSettings().setValue(QStringLiteral("shelf/labels"), on);
+    });
+    m_panelAct = action(QStringLiteral("contents"), tr("Shelves panel"), tr("Show the list of shelves and collections"));
+    m_panelAct->setCheckable(true);
+    m_panelAct->setChecked(m_shelves->isVisible());
+    connect(m_panelAct, &QAction::toggled, this, [this](bool on) {
+        m_shelves->setVisible(on);
+        QSettings().setValue(QStringLiteral("shelf/panel"), on);
+    });
+    show->addSmall(m_labelsAct, 0, 0, true);
+    show->addSmall(m_panelAct, 1, 0, true);
+    updateLibraryActions();
+}
+
+// ---- reader page ---------------------------------------------------------------
+
+QWidget *MainWindow::buildReaderPage()
+{
+    auto *page = new QWidget(this);
+    auto *v = new QVBoxLayout(page);
+    v->setContentsMargins(0, 0, 0, 0);
+    v->setSpacing(0);
+    m_readRibbon = new RibbonBar(page);
+    m_readRibbon->setAccent(accentColor());
+    m_readRibbon->setFileTabText(tr("Library"));
+    v->addWidget(m_readRibbon);
+    auto *h = new QHBoxLayout;
+    h->setContentsMargins(0, 4, 0, 0);
+    h->setSpacing(0);
+    m_panel = new ReaderPanel(page);
+    m_panel->hide();
+    m_view = new BookView(page);
+    m_view->setSettings(m_settings);
+    h->addWidget(m_panel);
+    h->addWidget(m_view, 1);
+    v->addLayout(h, 1);
+    QHBoxLayout *sl;
+    QWidget *bar = makeStatusBar(page, &sl);
+    m_chapterLabel = new QLabel(bar);
+    m_pageLabel = new QLabel(bar);
+    DFontSizeManager::instance()->bind(m_chapterLabel, DFontSizeManager::T8);
+    DFontSizeManager::instance()->bind(m_pageLabel, DFontSizeManager::T8);
+    m_slider = new QSlider(Qt::Horizontal, bar);
+    m_slider->setRange(0, 1000);
+    m_slider->setAccessibleName(tr("Position in the book"));
+    m_chapterLabel->setMinimumWidth(120);
+    sl->addWidget(m_chapterLabel, 2);
+    sl->addWidget(m_slider, 3);
+    sl->addWidget(m_pageLabel, 1, Qt::AlignRight);
+    v->addWidget(bar);
+
+    connect(m_readRibbon, &RibbonBar::fileTabClicked, this, [this] { closeBook(true); });
+    connect(m_view, &BookView::currentChanged, this, &MainWindow::onPageChanged);
+    connect(m_slider, &QSlider::sliderMoved, this, [this](int v) {
+        if (!m_provider)
+            return;
+        const PageRef ref = m_provider->atProgress(v / 1000.0);
+        const int n = m_provider->pageNumber(ref);
+        QToolTip::showText(QCursor::pos(), n > 0 ? tr("Page %1").arg(n) : QStringLiteral("%1%").arg(v / 10));
+    });
+    connect(m_slider, &QSlider::sliderReleased, this, [this] {
+        if (m_provider)
+            m_view->goTo(m_provider->atProgress(m_slider->value() / 1000.0));
+    });
+    connect(m_panel, &ReaderPanel::tocActivated, this, [this](const TocEntry &e) {
+        if (m_provider)
+            m_view->goTo(m_provider->tocTarget(e));
+    });
+    connect(m_panel, &ReaderPanel::positionActivated, this, [this](const QString &pos) { m_view->goToPosition(pos); });
+    connect(m_panel, &ReaderPanel::bookmarkRemoved, this, [this](int i) {
+        const Book *b = Library::instance()->find(m_bookId);
+        if (!b)
+            return;
+        Book copy = *b;
+        if (i >= 0 && i < copy.bookmarks.size())
+            copy.bookmarks.removeAt(i);
+        Library::instance()->update(copy);
+        m_panel->setBookmarks(copy.bookmarks);
+        onPageChanged();
+    });
+    connect(m_panel, &ReaderPanel::searchRequested, this, &MainWindow::runSearch);
+    return page;
+}
+
 } // namespace DBooks
