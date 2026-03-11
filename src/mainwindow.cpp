@@ -508,4 +508,369 @@ QWidget *MainWindow::buildReaderPage()
     return page;
 }
 
+void MainWindow::buildReaderRibbon()
+{
+    RibbonPage *read = m_readRibbon->addPage(tr("Read"));
+    RibbonGroup *turn = read->addGroup(tr("Turn the page"));
+    m_prevAct = action(QStringLiteral("go-previous"), tr("Previous"), tr("Previous page"), QStringLiteral("previous-page"));
+    m_nextAct = action(QStringLiteral("go-next"), tr("Next"), tr("Next page"), QStringLiteral("next-page"));
+    connect(m_prevAct, &QAction::triggered, m_view, &BookView::previous);
+    connect(m_nextAct, &QAction::triggered, m_view, &BookView::next);
+    turn->addLarge(m_prevAct, 0);
+    turn->addLarge(m_nextAct, 1);
+
+    RibbonGroup *go = read->addGroup(tr("Go to"));
+    QAction *first = action(QStringLiteral("go-first"), tr("Beginning"), tr("Go to the first page"));
+    QAction *last = action(QStringLiteral("go-last"), tr("End"), tr("Go to the last page"));
+    QAction *page = action(QStringLiteral("go-to"), tr("Page…"), tr("Go to a page number"));
+    page->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_G));
+    connect(first, &QAction::triggered, m_view, &BookView::goFirst);
+    connect(last, &QAction::triggered, m_view, &BookView::goLast);
+    connect(page, &QAction::triggered, this, &MainWindow::goToPage);
+    go->addSmall(first, 0, 0, true);
+    go->addSmall(last, 1, 0, true);
+    go->addSmall(page, 2, 0, true);
+
+    RibbonGroup *nav = read->addGroup(tr("Navigate"));
+    m_contentsAct = action(QStringLiteral("contents"), tr("Contents"), tr("Show the contents, bookmarks and search"), QStringLiteral("contents"));
+    m_contentsAct->setCheckable(true);
+    m_contentsAct->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_T));
+    connect(m_contentsAct, &QAction::toggled, this, [this](bool on) { m_panel->setVisible(on); });
+    m_bookmarkAct = action(QStringLiteral("bookmark"), tr("Bookmark"), tr("Keep this page with a bookmark"), QStringLiteral("bookmark"));
+    m_bookmarkAct->setCheckable(true);
+    m_bookmarkAct->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_D));
+    connect(m_bookmarkAct, &QAction::triggered, this, &MainWindow::toggleBookmark);
+    QAction *marks = action(QStringLiteral("bookmarks"), tr("Bookmarks"), tr("List the bookmarks of the book"));
+    connect(marks, &QAction::triggered, this, [this] {
+        m_contentsAct->setChecked(true);
+        m_panel->showPage(ReaderPanel::Bookmarks);
+    });
+    nav->addLarge(m_contentsAct, 0);
+    nav->addLarge(m_bookmarkAct, 1);
+    nav->addSmall(marks, 0, 2, true);
+
+    RibbonGroup *find = read->addGroup(tr("Find"));
+    m_bookSearch = new DSearchEdit(find);
+    m_bookSearch->setPlaceHolder(tr("Search in the book"));
+    m_bookSearch->setFixedWidth(220);
+    find->addWidget(m_bookSearch, 0, 0);
+    connect(m_bookSearch, &DSearchEdit::returnPressed, this, [this] { runSearch(m_bookSearch->text()); });
+    connect(m_bookSearch, &DSearchEdit::textChanged, this, [this](const QString &t) {
+        if (t.isEmpty() && m_provider)
+            m_provider->setHighlight(QString());
+    });
+
+    // View tab.
+    RibbonPage *view = m_readRibbon->addPage(tr("View"));
+    RibbonGroup *pages = view->addGroup(tr("Pages"));
+    auto *layoutGroup = new QActionGroup(this);
+    const QList<QPair<QString, QString>> layouts{{QStringLiteral("page-auto"), tr("Automatic")},
+                                                 {QStringLiteral("page-single"), tr("One page")},
+                                                 {QStringLiteral("page-double"), tr("Two pages")}};
+    for (int i = 0; i < layouts.size(); ++i) {
+        QAction *a = action(layouts.at(i).first, layouts.at(i).second);
+        a->setCheckable(true);
+        a->setChecked(int(m_settings.pageLayout) == i);
+        layoutGroup->addAction(a);
+        connect(a, &QAction::triggered, this, [this, i] {
+            m_settings.pageLayout = ReaderSettings::PageLayout(i);
+            applyReaderSettings();
+        });
+        pages->addSmall(a, i, 0, true);
+    }
+    QAction *coverAlone = action(QStringLiteral("pages"), tr("Cover alone"), tr("Show the first page of PDF and comic books on its own, like a printed book"));
+    coverAlone->setCheckable(true);
+    coverAlone->setChecked(m_settings.coverAlone);
+    connect(coverAlone, &QAction::toggled, this, [this](bool on) {
+        m_settings.coverAlone = on;
+        applyReaderSettings();
+    });
+    m_fixedActions << coverAlone;
+
+    RibbonGroup *turnGroup = view->addGroup(tr("Page turn"));
+    auto *turns = new QActionGroup(this);
+    const QList<QPair<QString, QString>> turnNames{{QStringLiteral("turn-curl"), tr("Page curl")},
+                                                   {QStringLiteral("turn-slide"), tr("Slide")},
+                                                   {QStringLiteral("turn-fade"), tr("Fade")},
+                                                   {QStringLiteral("turn-none"), tr("No animation")}};
+    for (int i = 0; i < turnNames.size(); ++i) {
+        QAction *a = action(turnNames.at(i).first, turnNames.at(i).second);
+        a->setCheckable(true);
+        a->setChecked(int(m_settings.turn) == i);
+        turns->addAction(a);
+        connect(a, &QAction::triggered, this, [this, i] {
+            m_settings.turn = ReaderSettings::Turn(i);
+            applyReaderSettings();
+        });
+        turnGroup->addSmall(a, i % 2, i / 2, true);
+    }
+    QAction *speed = action(QStringLiteral("speed"), tr("Speed"), tr("How fast pages turn"));
+    auto *speedMenu = new QMenu(this);
+    auto *speeds = new QActionGroup(speedMenu);
+    const QList<QPair<int, QString>> speedValues{{1100, tr("Slow")}, {650, tr("Normal")}, {380, tr("Fast")}};
+    for (const auto &sv : speedValues) {
+        QAction *a = speedMenu->addAction(sv.second);
+        a->setCheckable(true);
+        a->setChecked(qAbs(m_settings.turnMs - sv.first) < 50);
+        speeds->addAction(a);
+        const int ms = sv.first;
+        connect(a, &QAction::triggered, this, [this, ms] {
+            m_settings.turnMs = ms;
+            applyReaderSettings();
+        });
+    }
+    speed->setMenu(speedMenu);
+    turnGroup->addSmall(speed, 2, 0, true);
+
+    RibbonGroup *paper = view->addGroup(tr("Paper"));
+    auto *themes = new QActionGroup(this);
+    const QList<QPair<QString, QString>> themeNames{{QStringLiteral("theme-day"), tr("Day")},
+                                                    {QStringLiteral("theme-sepia"), tr("Sepia")},
+                                                    {QStringLiteral("theme-night"), tr("Night")}};
+    for (int i = 0; i < themeNames.size(); ++i) {
+        QAction *a = action(themeNames.at(i).first, themeNames.at(i).second, QString(), QStringLiteral("theme-%1").arg(i));
+        a->setCheckable(true);
+        a->setChecked(int(m_settings.theme) == i);
+        themes->addAction(a);
+        connect(a, &QAction::triggered, this, [this, i] {
+            m_settings.theme = ReaderSettings::Theme(i);
+            applyReaderSettings();
+        });
+        paper->addLarge(a, i);
+    }
+    QAction *invert = action(QStringLiteral("theme-night"), tr("Dark pages at night"), tr("Show PDF, DjVu and comic pages with light text on dark paper in the Night theme"));
+    invert->setCheckable(true);
+    invert->setChecked(m_settings.invertFixedAtNight);
+    connect(invert, &QAction::toggled, this, [this](bool on) {
+        m_settings.invertFixedAtNight = on;
+        applyReaderSettings();
+    });
+    m_fixedActions << invert;
+
+    // Options for books made of page pictures.
+    RibbonGroup *zoom = view->addGroup(tr("PDF and comics"));
+    QAction *fit = action(QStringLiteral("zoom-fit"), tr("Whole page"), tr("Fit the whole page in the window"));
+    QAction *zin = action(QStringLiteral("zoom-in"), tr("Zoom in"));
+    zin->setShortcut(QKeySequence::ZoomIn);
+    QAction *zout = action(QStringLiteral("zoom-out"), tr("Zoom out"));
+    zout->setShortcut(QKeySequence::ZoomOut);
+    connect(fit, &QAction::triggered, this, [this] { m_view->setZoom(1); });
+    connect(zin, &QAction::triggered, this, [this] { m_view->setZoom(m_view->zoom() * 1.25); });
+    connect(zout, &QAction::triggered, this, [this] { m_view->setZoom(m_view->zoom() / 1.25); });
+    zoom->addSmall(fit, 0, 0, true);
+    zoom->addSmall(zin, 1, 0, true);
+    zoom->addSmall(zout, 2, 0, true);
+    zoom->addSmall(coverAlone, 0, 1, true);
+    zoom->addSmall(invert, 1, 1, true);
+    m_fixedActions << fit << zin << zout;
+
+    RibbonGroup *window = view->addGroup(tr("Window"));
+    m_fullScreenAct = action(QStringLiteral("fullscreen"), tr("Full screen"), tr("Read without distractions (F11)"));
+    m_fullScreenAct->setShortcut(QKeySequence(Qt::Key_F11));
+    m_fullScreenAct->setCheckable(true);
+    connect(m_fullScreenAct, &QAction::triggered, this, &MainWindow::toggleFullScreen);
+    window->addLarge(m_fullScreenAct, 0);
+
+    // Text tab (reflowable books).
+    RibbonPage *text = m_readRibbon->addPage(tr("Text"));
+    RibbonGroup *font = text->addGroup(tr("Font"));
+    m_fontBox = new QFontComboBox(font);
+    m_fontBox->setFixedWidth(200);
+    m_fontBox->setCurrentFont(QFont(m_settings.effectiveFont()));
+    font->addWidget(m_fontBox, 0, 0, 1, 3);
+    connect(m_fontBox, &QFontComboBox::currentFontChanged, this, [this](const QFont &f) {
+        m_settings.fontFamily = f.family();
+        applyReaderSettings();
+    });
+    QAction *smaller = action(QStringLiteral("font-smaller"), tr("Smaller text"));
+    smaller->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_Minus));
+    QAction *larger = action(QStringLiteral("font-larger"), tr("Larger text"));
+    larger->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_Plus));
+    connect(smaller, &QAction::triggered, this, [this] {
+        m_settings.fontSize = qMax(10, m_settings.fontSize - 1);
+        applyReaderSettings();
+    });
+    connect(larger, &QAction::triggered, this, [this] {
+        m_settings.fontSize = qMin(40, m_settings.fontSize + 1);
+        applyReaderSettings();
+    });
+    font->addSmall(smaller, 1, 0);
+    font->addSmall(larger, 1, 1);
+    m_fontSizeLabel = new QLabel(font);
+    font->addWidget(m_fontSizeLabel, 1, 2);
+    m_textActions << smaller << larger;
+
+    RibbonGroup *spacing = text->addGroup(tr("Spacing"));
+    QAction *lines = action(QStringLiteral("line-spacing"), tr("Line spacing"));
+    auto *linesMenu = new QMenu(this);
+    auto *lineGroup = new QActionGroup(linesMenu);
+    for (double lh : {1.0, 1.2, 1.45, 1.7, 2.0}) {
+        QAction *a = linesMenu->addAction(QLocale().toString(lh, 'f', lh == 1.45 ? 2 : 1));
+        a->setCheckable(true);
+        a->setChecked(qAbs(m_settings.lineHeight - lh) < 0.01);
+        lineGroup->addAction(a);
+        connect(a, &QAction::triggered, this, [this, lh] {
+            m_settings.lineHeight = lh;
+            applyReaderSettings();
+        });
+    }
+    lines->setMenu(linesMenu);
+    QAction *margins = action(QStringLiteral("margins"), tr("Margins"));
+    auto *marginsMenu = new QMenu(this);
+    auto *marginGroup = new QActionGroup(marginsMenu);
+    const QStringList marginNames{tr("Narrow"), tr("Normal"), tr("Wide")};
+    for (int i = 0; i < 3; ++i) {
+        QAction *a = marginsMenu->addAction(marginNames.at(i));
+        a->setCheckable(true);
+        a->setChecked(m_settings.margins == i);
+        marginGroup->addAction(a);
+        connect(a, &QAction::triggered, this, [this, i] {
+            m_settings.margins = i;
+            applyReaderSettings();
+        });
+    }
+    margins->setMenu(marginsMenu);
+    spacing->addLarge(lines, 0);
+    spacing->addLarge(margins, 1);
+    m_textActions << lines << margins;
+
+    RibbonGroup *style = text->addGroup(tr("Style"));
+    QAction *justify = action(QStringLiteral("justify"), tr("Justify"), tr("Align the text to both margins"));
+    justify->setCheckable(true);
+    justify->setChecked(m_settings.justify);
+    connect(justify, &QAction::toggled, this, [this](bool on) {
+        m_settings.justify = on;
+        applyReaderSettings();
+    });
+    QAction *publisher = action(QStringLiteral("publisher-styles"), tr("Book fonts"), tr("Keep the fonts and sizes chosen by the publisher"));
+    publisher->setCheckable(true);
+    publisher->setChecked(m_settings.publisherStyles);
+    connect(publisher, &QAction::toggled, this, [this](bool on) {
+        m_settings.publisherStyles = on;
+        applyReaderSettings();
+    });
+    style->addLarge(justify, 0);
+    style->addLarge(publisher, 1);
+    m_textActions << justify << publisher;
+}
+
+void MainWindow::buildMenu()
+{
+    QMenu *menu = titlebar()->menu();
+    if (!menu) {
+        menu = new QMenu(this);
+        titlebar()->setMenu(menu);
+    }
+    menu->addAction(themeIcon(QStringLiteral("book-add")), tr("Add books…"), this, &MainWindow::addBooks);
+    menu->addAction(themeIcon(QStringLiteral("folder-add")), tr("Add folder…"), this, &MainWindow::addFolder);
+    menu->addSeparator();
+    QAction *copy = menu->addAction(tr("Copy added books into the library folder"));
+    copy->setCheckable(true);
+    copy->setChecked(Library::copiesIntoLibrary());
+    connect(copy, &QAction::toggled, this, [](bool on) { Library::setCopiesIntoLibrary(on); });
+    menu->addAction(themeIcon(QStringLiteral("folder-open")), tr("Open the library folder"), this,
+                    [] { QDesktopServices::openUrl(QUrl::fromLocalFile(libraryDirectory())); });
+    menu->addAction(themeIcon(QStringLiteral("folder-open")), tr("Change the library folder…"), this, [this] {
+        const QString dir = QFileDialog::getExistingDirectory(this, tr("Library folder"), libraryDirectory());
+        if (!dir.isEmpty())
+            QSettings().setValue(QStringLiteral("library/folder"), dir);
+    });
+    menu->addSeparator();
+    menu->addMenu(createLanguageMenu(this));
+}
+
+// ---- library behaviour ---------------------------------------------------------
+
+QList<Book> MainWindow::visibleBooks() const
+{
+    const QString query = fold(m_librarySearch ? m_librarySearch->text().trimmed() : QString());
+    QList<Book> out;
+    for (const Book &b : Library::instance()->books()) {
+        switch (m_shelves->shelf()) {
+        case ShelvesPanel::Reading:
+            if (!b.isReading())
+                continue;
+            break;
+        case ShelvesPanel::NotStarted:
+            if (!b.isNew())
+                continue;
+            break;
+        case ShelvesPanel::Finished:
+            if (!b.finished)
+                continue;
+            break;
+        case ShelvesPanel::Favorites:
+            if (!b.favorite)
+                continue;
+            break;
+        case ShelvesPanel::Collection:
+            if (!b.collections.contains(m_shelves->collection()))
+                continue;
+            break;
+        case ShelvesPanel::All:
+        default:
+            break;
+        }
+        if (!query.isEmpty()) {
+            const QString hay = fold(b.title + QLatin1Char(' ') + b.authorText() + QLatin1Char(' ') + b.series + QLatin1Char(' ')
+                                     + b.subjects.join(QLatin1Char(' ')) + QLatin1Char(' ') + b.format);
+            bool all = true;
+            for (const QString &word : query.split(QLatin1Char(' '), Qt::SkipEmptyParts))
+                all = all && hay.contains(word);
+            if (!all)
+                continue;
+        }
+        out << b;
+    }
+    QCollator coll;
+    coll.setNumericMode(true);
+    coll.setCaseSensitivity(Qt::CaseInsensitive);
+    const int sort = m_sortGroup && m_sortGroup->checkedAction() ? m_sortGroup->checkedAction()->data().toInt() : 2;
+    std::stable_sort(out.begin(), out.end(), [&](const Book &a, const Book &b) {
+        switch (sort) {
+        case 0:
+            return coll.compare(a.title, b.title) < 0;
+        case 1: {
+            const int c = coll.compare(surname(a), surname(b));
+            if (c != 0)
+                return c < 0;
+            if (a.series != b.series)
+                return coll.compare(a.series, b.series) < 0;
+            if (a.seriesIndex != b.seriesIndex)
+                return a.seriesIndex < b.seriesIndex;
+            return coll.compare(a.title, b.title) < 0;
+        }
+        case 3:
+            return a.added > b.added;
+        case 2:
+        default: {
+            // Books being read first (latest first), then the newest additions.
+            const QDateTime ka = a.lastOpened.isValid() ? a.lastOpened : a.added.addYears(-100);
+            const QDateTime kb = b.lastOpened.isValid() ? b.lastOpened : b.added.addYears(-100);
+            return ka > kb;
+        }
+        }
+    });
+    return out;
+}
+
+void MainWindow::refreshShelf()
+{
+    if (!m_shelf)
+        return;
+    const QList<Book> books = visibleBooks();
+    m_shelf->setBooks(books);
+    const int total = Library::instance()->books().size();
+    if (!Library::instance()->isImporting())
+        m_libraryStatus->setText(books.size() == total ? tr("%n book(s)", nullptr, total)
+                                                       : tr("%1 of %n book(s)", nullptr, total).arg(books.size()));
+    if (m_librarySearch && !m_librarySearch->text().isEmpty() && books.isEmpty())
+        m_shelf->setEmptyText(tr("No books found"), tr("Nothing on this shelf matches “%1”.").arg(m_librarySearch->text()));
+    else if (total > 0 && books.isEmpty())
+        m_shelf->setEmptyText(tr("This shelf is empty"), tr("Books you mark this way will appear here."));
+    else
+        m_shelf->setEmptyText(tr("Your library is empty"), tr("Drag books here or use Add books. EPUB, PDF, MOBI, AZW3, FB2, comics, DjVu, text and office documents can be read."));
+    updateLibraryActions();
+}
+
 } // namespace DBooks
