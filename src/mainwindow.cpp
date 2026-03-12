@@ -1252,4 +1252,69 @@ void MainWindow::applyReaderSettings()
     m_view->setSettings(m_settings);
 }
 
+void MainWindow::goToPage()
+{
+    if (!m_provider)
+        return;
+    const int total = m_provider->pageTotal();
+    bool ok = false;
+    if (total > 0) {
+        const int current = qMax(1, m_provider->pageNumber(m_view->current()));
+        const int n = QInputDialog::getInt(this, tr("Go to page"), tr("Page (1–%1)").arg(total), current, 1, total, 1, &ok);
+        if (ok)
+            m_view->goTo(m_provider->atProgress(total > 1 ? double(n - 1) / (total - 1) : 0));
+    } else {
+        const int pct = QInputDialog::getInt(this, tr("Go to"), tr("Position in the book (%)"), qRound(m_provider->progress(m_view->current()) * 100), 0, 100, 1, &ok);
+        if (ok)
+            m_view->goTo(m_provider->atProgress(pct / 100.0));
+    }
+}
+
+void MainWindow::runSearch(const QString &text)
+{
+    if (!m_provider)
+        return;
+    QApplication::setOverrideCursor(Qt::WaitCursor);
+    const QList<SearchHit> hits = m_provider->search(text);
+    m_provider->setHighlight(text);
+    QApplication::restoreOverrideCursor();
+    m_panel->setResults(text, hits);
+    m_contentsAct->setChecked(true);
+    m_panel->showPage(ReaderPanel::Search);
+    if (!hits.isEmpty())
+        m_view->goToPosition(hits.first().position);
+}
+
+void MainWindow::toggleFullScreen()
+{
+    if (isFullScreen()) {
+        showNormal();
+        m_readRibbon->setCollapsed(m_ribbonWasCollapsed);
+        m_fullScreenAct->setChecked(false);
+    } else {
+        m_ribbonWasCollapsed = m_readRibbon->isCollapsed();
+        m_readRibbon->setCollapsed(true);
+        showFullScreen();
+        m_fullScreenAct->setChecked(true);
+    }
+}
+
+void MainWindow::keyPressEvent(QKeyEvent *event)
+{
+    if (event->key() == Qt::Key_Escape && isFullScreen()) {
+        toggleFullScreen();
+        return;
+    }
+    DMainWindow::keyPressEvent(event);
+}
+
+void MainWindow::closeEvent(QCloseEvent *event)
+{
+    saveProgress();
+    Library::instance()->save();
+    if (!isFullScreen())
+        QSettings().setValue(QStringLiteral("window/geometry"), saveGeometry());
+    DMainWindow::closeEvent(event);
+}
+
 } // namespace DBooks
