@@ -240,6 +240,621 @@
     </message>
 </context>
 <context>
+    <name>DBooks::MainWindow</name>
+    <message numerus="yes">
+        <source>Adding %n book(s)…</source>
+        <translation><numerusform>正在添加 %n 本书…</numerusform></translation>
+    </message>
+    <message>
+        <source>Adding books… %1 of %2</source>
+        <translation>正在添加图书… %1 / %2</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n book(s) added to the library.</source>
+        <translation><numerusform>已将 %n 本书添加到图书馆。</numerusform></translation>
+    </message>
+    <message numerus="yes">
+        <source>%n already there.</source>
+        <translation><numerusform>%n 本已存在。</numerusform></translation>
+    </message>
+    <message>
+        <source>Some files could not be added</source>
+        <translation>部分文件无法添加</translation>
+    </message>
+    <message>
+        <source>OK</source>
+        <translation>确定</translation>
+    </message>
+    <message>
+        <source>Your library is empty</source>
+        <translation>你的图书馆是空的</translation>
+    </message>
+    <message>
+        <source>Drag books here or use Add books. EPUB, PDF, MOBI, AZW3, FB2, comics, DjVu, text and office documents can be read.</source>
+        <translation>把图书拖到这里，或使用“添加图书”。可阅读 EPUB、PDF、MOBI、AZW3、FB2、漫画、DjVu、文本和办公文档。</translation>
+    </message>
+    <message>
+        <source>Rename collection</source>
+        <translation>重命名收藏集</translation>
+    </message>
+    <message>
+        <source>Name</source>
+        <translation>名称</translation>
+    </message>
+    <message>
+        <source>Delete the collection “%1”?</source>
+        <translation>删除收藏集“%1”？</translation>
+    </message>
+    <message>
+        <source>The books stay in the library.</source>
+        <translation>图书仍保留在图书馆中。</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>取消</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>删除</translation>
+    </message>
+    <message>
+        <source>Add books…</source>
+        <translation>添加图书…</translation>
+    </message>
+    <message>
+        <source>Add folder…</source>
+        <translation>添加文件夹…</translation>
+    </message>
+    <message>
+        <source>Show file</source>
+        <translation>显示文件</translation>
+    </message>
+    <message>
+        <source>Home</source>
+        <translation>开始</translation>
+    </message>
+    <message>
+        <source>Add</source>
+        <translation>添加</translation>
+    </message>
+    <message>
+        <source>Add book files to the library</source>
+        <translation>将图书文件添加到图书馆</translation>
+    </message>
+    <message>
+        <source>Add every book in a folder and its subfolders</source>
+        <translation>添加文件夹及其子文件夹中的所有图书</translation>
+    </message>
+    <message>
+        <source>Read</source>
+        <translation>阅读</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>打开</translation>
+    </message>
+    <message>
+        <source>Open the selected book</source>
+        <translation>打开所选图书</translation>
+    </message>
+    <message>
+        <source>Continue reading</source>
+        <translation>继续阅读</translation>
+    </message>
+    <message>
+        <source>Open the book you read last</source>
+        <translation>打开上次阅读的图书</translation>
+    </message>
+    <message>
+        <source>Organise</source>
+        <translation>整理</translation>
+    </message>
+    <message>
+        <source>Information…</source>
+        <translation>信息…</translation>
+    </message>
+    <message>
+        <source>See and edit the details of the book</source>
+        <translation>查看并编辑图书信息</translation>
+    </message>
+    <message>
+        <source>Favourite</source>
+        <translation>收藏</translation>
+    </message>
+    <message>
+        <source>Add to or remove from your favourites</source>
+        <translation>添加到收藏或从收藏中移除</translation>
+    </message>
+    <message>
+        <source>Finished</source>
+        <translation>已读完</translation>
+    </message>
+    <message>
+        <source>Mark the book as read to the end</source>
+        <translation>将图书标记为已读完</translation>
+    </message>
+    <message>
+        <source>Collection</source>
+        <translation>收藏集</translation>
+    </message>
+    <message>
+        <source>Add the selected books to a collection</source>
+        <translation>将所选图书添加到收藏集</translation>
+    </message>
+    <message>
+        <source>New collection…</source>
+        <translation>新建收藏集…</translation>
+    </message>
+    <message>
+        <source>Remove</source>
+        <translation>移除</translation>
+    </message>
+    <message>
+        <source>Remove the selected books from the library</source>
+        <translation>从图书馆中移除所选图书</translation>
+    </message>
+    <message>
+        <source>Find</source>
+        <translation>查找</translation>
+    </message>
+    <message>
+        <source>Title, author, series or tag</source>
+        <translation>书名、作者、系列或标签</translation>
+    </message>
+    <message>
+        <source>View</source>
+        <translation>视图</translation>
+    </message>
+    <message>
+        <source>Bookcase</source>
+        <translation>书架</translation>
+    </message>
+    <message>
+        <source>Covers</source>
+        <translation>封面</translation>
+    </message>
+    <message>
+        <source>Books show their covers</source>
+        <translation>图书显示封面</translation>
+    </message>
+    <message>
+        <source>Spines</source>
+        <translation>书脊</translation>
+    </message>
+    <message>
+        <source>Books stand side by side showing their spines</source>
+        <translation>图书并排立放，显示书脊</translation>
+    </message>
+    <message>
+        <source>Size</source>
+        <translation>大小</translation>
+    </message>
+    <message>
+        <source>Small</source>
+        <translation>小</translation>
+    </message>
+    <message>
+        <source>Medium</source>
+        <translation>中</translation>
+    </message>
+    <message>
+        <source>Large</source>
+        <translation>大</translation>
+    </message>
+    <message>
+        <source>Sort by</source>
+        <translation>排序方式</translation>
+    </message>
+    <message>
+        <source>Title</source>
+        <translation>书名</translation>
+    </message>
+    <message>
+        <source>Author</source>
+        <translation>作者</translation>
+    </message>
+    <message>
+        <source>Recently read</source>
+        <translation>最近阅读</translation>
+    </message>
+    <message>
+        <source>Recently added</source>
+        <translation>最近添加</translation>
+    </message>
+    <message>
+        <source>Wood</source>
+        <translation>木材</translation>
+    </message>
+    <message>
+        <source>Show</source>
+        <translation>显示</translation>
+    </message>
+    <message>
+        <source>Title plates</source>
+        <translation>书名铭牌</translation>
+    </message>
+    <message>
+        <source>Brass plates with the titles under the covers</source>
+        <translation>封面下方带书名的黄铜铭牌</translation>
+    </message>
+    <message>
+        <source>Shelves panel</source>
+        <translation>书架面板</translation>
+    </message>
+    <message>
+        <source>Show the list of shelves and collections</source>
+        <translation>显示书架和收藏集列表</translation>
+    </message>
+    <message>
+        <source>Library</source>
+        <translation>图书馆</translation>
+    </message>
+    <message>
+        <source>Position in the book</source>
+        <translation>在书中的位置</translation>
+    </message>
+    <message>
+        <source>Page %1</source>
+        <translation>第 %1 页</translation>
+    </message>
+    <message>
+        <source>Turn the page</source>
+        <translation>翻页</translation>
+    </message>
+    <message>
+        <source>Previous</source>
+        <translation>上一页</translation>
+    </message>
+    <message>
+        <source>Previous page</source>
+        <translation>上一页</translation>
+    </message>
+    <message>
+        <source>Next</source>
+        <translation>下一页</translation>
+    </message>
+    <message>
+        <source>Next page</source>
+        <translation>下一页</translation>
+    </message>
+    <message>
+        <source>Go to</source>
+        <translation>转到</translation>
+    </message>
+    <message>
+        <source>Beginning</source>
+        <translation>开头</translation>
+    </message>
+    <message>
+        <source>Go to the first page</source>
+        <translation>转到第一页</translation>
+    </message>
+    <message>
+        <source>End</source>
+        <translation>结尾</translation>
+    </message>
+    <message>
+        <source>Go to the last page</source>
+        <translation>转到最后一页</translation>
+    </message>
+    <message>
+        <source>Page…</source>
+        <translation>页码…</translation>
+    </message>
+    <message>
+        <source>Go to a page number</source>
+        <translation>转到指定页码</translation>
+    </message>
+    <message>
+        <source>Navigate</source>
+        <translation>导航</translation>
+    </message>
+    <message>
+        <source>Contents</source>
+        <translation>目录</translation>
+    </message>
+    <message>
+        <source>Show the contents, bookmarks and search</source>
+        <translation>显示目录、书签和搜索</translation>
+    </message>
+    <message>
+        <source>Bookmark</source>
+        <translation>书签</translation>
+    </message>
+    <message>
+        <source>Keep this page with a bookmark</source>
+        <translation>用书签标记此页</translation>
+    </message>
+    <message>
+        <source>Bookmarks</source>
+        <translation>书签</translation>
+    </message>
+    <message>
+        <source>List the bookmarks of the book</source>
+        <translation>列出本书的书签</translation>
+    </message>
+    <message>
+        <source>Search in the book</source>
+        <translation>在书中搜索</translation>
+    </message>
+    <message>
+        <source>Pages</source>
+        <translation>页面</translation>
+    </message>
+    <message>
+        <source>Automatic</source>
+        <translation>自动</translation>
+    </message>
+    <message>
+        <source>One page</source>
+        <translation>单页</translation>
+    </message>
+    <message>
+        <source>Two pages</source>
+        <translation>双页</translation>
+    </message>
+    <message>
+        <source>Cover alone</source>
+        <translation>封面单独显示</translation>
+    </message>
+    <message>
+        <source>Show the first page of PDF and comic books on its own, like a printed book</source>
+        <translation>像纸质书一样单独显示 PDF 和漫画的第一页</translation>
+    </message>
+    <message>
+        <source>Page turn</source>
+        <translation>翻页效果</translation>
+    </message>
+    <message>
+        <source>Page curl</source>
+        <translation>卷页</translation>
+    </message>
+    <message>
+        <source>Slide</source>
+        <translation>滑动</translation>
+    </message>
+    <message>
+        <source>Fade</source>
+        <translation>淡入淡出</translation>
+    </message>
+    <message>
+        <source>No animation</source>
+        <translation>无动画</translation>
+    </message>
+    <message>
+        <source>Speed</source>
+        <translation>速度</translation>
+    </message>
+    <message>
+        <source>How fast pages turn</source>
+        <translation>翻页速度</translation>
+    </message>
+    <message>
+        <source>Slow</source>
+        <translation>慢</translation>
+    </message>
+    <message>
+        <source>Normal</source>
+        <translation>正常</translation>
+    </message>
+    <message>
+        <source>Fast</source>
+        <translation>快</translation>
+    </message>
+    <message>
+        <source>Paper</source>
+        <translation>纸张</translation>
+    </message>
+    <message>
+        <source>Day</source>
+        <translation>白天</translation>
+    </message>
+    <message>
+        <source>Sepia</source>
+        <translation>棕褐</translation>
+    </message>
+    <message>
+        <source>Night</source>
+        <translation>夜间</translation>
+    </message>
+    <message>
+        <source>Dark pages at night</source>
+        <translation>夜间深色页面</translation>
+    </message>
+    <message>
+        <source>Show PDF, DjVu and comic pages with light text on dark paper in the Night theme</source>
+        <translation>在夜间主题中以深色纸张浅色文字显示 PDF、DjVu 和漫画页面</translation>
+    </message>
+    <message>
+        <source>Whole page</source>
+        <translation>整页</translation>
+    </message>
+    <message>
+        <source>Fit the whole page in the window</source>
+        <translation>使整页适合窗口</translation>
+    </message>
+    <message>
+        <source>Zoom in</source>
+        <translation>放大</translation>
+    </message>
+    <message>
+        <source>Zoom out</source>
+        <translation>缩小</translation>
+    </message>
+    <message>
+        <source>Window</source>
+        <translation>窗口</translation>
+    </message>
+    <message>
+        <source>Full screen</source>
+        <translation>全屏</translation>
+    </message>
+    <message>
+        <source>Read without distractions (F11)</source>
+        <translation>无干扰阅读 (F11)</translation>
+    </message>
+    <message>
+        <source>Text</source>
+        <translation>文本</translation>
+    </message>
+    <message>
+        <source>Font</source>
+        <translation>字体</translation>
+    </message>
+    <message>
+        <source>Smaller text</source>
+        <translation>缩小文字</translation>
+    </message>
+    <message>
+        <source>Larger text</source>
+        <translation>放大文字</translation>
+    </message>
+    <message>
+        <source>Spacing</source>
+        <translation>间距</translation>
+    </message>
+    <message>
+        <source>Line spacing</source>
+        <translation>行距</translation>
+    </message>
+    <message>
+        <source>Margins</source>
+        <translation>页边距</translation>
+    </message>
+    <message>
+        <source>Narrow</source>
+        <translation>窄</translation>
+    </message>
+    <message>
+        <source>Wide</source>
+        <translation>宽</translation>
+    </message>
+    <message>
+        <source>Style</source>
+        <translation>样式</translation>
+    </message>
+    <message>
+        <source>Justify</source>
+        <translation>两端对齐</translation>
+    </message>
+    <message>
+        <source>Align the text to both margins</source>
+        <translation>文字两端对齐</translation>
+    </message>
+    <message>
+        <source>Book fonts</source>
+        <translation>图书字体</translation>
+    </message>
+    <message>
+        <source>Keep the fonts and sizes chosen by the publisher</source>
+        <translation>保留出版社选用的字体和字号</translation>
+    </message>
+    <message>
+        <source>Copy added books into the library folder</source>
+        <translation>将添加的图书复制到图书馆文件夹</translation>
+    </message>
+    <message>
+        <source>Open the library folder</source>
+        <translation>打开图书馆文件夹</translation>
+    </message>
+    <message>
+        <source>Change the library folder…</source>
+        <translation>更改图书馆文件夹…</translation>
+    </message>
+    <message>
+        <source>Library folder</source>
+        <translation>图书馆文件夹</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n book(s)</source>
+        <translation><numerusform>%n 本书</numerusform></translation>
+    </message>
+    <message numerus="yes">
+        <source>%1 of %n book(s)</source>
+        <translation><numerusform>%1 / %n 本书</numerusform></translation>
+    </message>
+    <message>
+        <source>No books found</source>
+        <translation>未找到图书</translation>
+    </message>
+    <message>
+        <source>Nothing on this shelf matches “%1”.</source>
+        <translation>此书架上没有与“%1”匹配的内容。</translation>
+    </message>
+    <message>
+        <source>This shelf is empty</source>
+        <translation>此书架是空的</translation>
+    </message>
+    <message>
+        <source>Books you mark this way will appear here.</source>
+        <translation>以此方式标记的图书将显示在这里。</translation>
+    </message>
+    <message>
+        <source>Add books</source>
+        <translation>添加图书</translation>
+    </message>
+    <message>
+        <source>Add a folder of books</source>
+        <translation>添加图书文件夹</translation>
+    </message>
+    <message>
+        <source>Remove “%1” from the library?</source>
+        <translation>从图书馆中移除“%1”？</translation>
+    </message>
+    <message numerus="yes">
+        <source>Remove %n book(s) from the library?</source>
+        <translation><numerusform>从图书馆中移除 %n 本书？</numerusform></translation>
+    </message>
+    <message>
+        <source>Copies kept in the library folder can be deleted too; files elsewhere are never deleted.</source>
+        <translation>也可以删除保存在图书馆文件夹中的副本；其他位置的文件永远不会被删除。</translation>
+    </message>
+    <message>
+        <source>Remove and delete copies</source>
+        <translation>移除并删除副本</translation>
+    </message>
+    <message>
+        <source>New collection</source>
+        <translation>新建收藏集</translation>
+    </message>
+    <message>
+        <source>The file of “%1” is missing: %2</source>
+        <translation>“%1”的文件丢失：%2</translation>
+    </message>
+    <message>
+        <source>“%1” could not be opened. %2</source>
+        <translation>无法打开“%1”。%2</translation>
+    </message>
+    <message>
+        <source>Pages %1–%2 of %3</source>
+        <translation>第 %1–%2 页，共 %3 页</translation>
+    </message>
+    <message>
+        <source>Page %1 of %2</source>
+        <translation>第 %1 页，共 %2 页</translation>
+    </message>
+    <message>
+        <source>Counting pages…</source>
+        <translation>正在计算页数…</translation>
+    </message>
+    <message>
+        <source>Go to page</source>
+        <translation>转到页面</translation>
+    </message>
+    <message>
+        <source>Page (1–%1)</source>
+        <translation>页码 (1–%1)</translation>
+    </message>
+    <message>
+        <source>Position in the book (%)</source>
+        <translation>在书中的位置 (%)</translation>
+    </message>
+    <message>
+        <source>PDF and comics</source>
+        <translation>PDF 和漫画</translation>
+    </message>
+</context>
+<context>
     <name>DBooks::PageProvider</name>
     <message>
         <source>Page %1</source>
