@@ -237,6 +237,8 @@ T = [
 ('Oak', 'Roble', '橡木', 'Carvalho', 'Rovere', 'Chêne'),
 ('The archive could not be read. Install libarchive or the 7z tool to open it.', 'No se pudo leer el archivo comprimido. Instala libarchive o la herramienta 7z para abrirlo.', '无法读取该压缩包。请安装 libarchive 或 7z 工具后再打开。', 'Não foi possível ler o arquivo. Instale a libarchive ou a ferramenta 7z para o abrir.', 'Impossibile leggere l’archivio. Installa libarchive o lo strumento 7z per aprirlo.', 'L’archive n’a pas pu être lue. Installez libarchive ou l’outil 7z pour l’ouvrir.'),
 ('No tool to unpack this archive was found.', 'No se encontró ninguna herramienta para descomprimir este archivo.', '未找到可解压此压缩包的工具。', 'Não foi encontrada nenhuma ferramenta para extrair este arquivo.', 'Nessuno strumento trovato per estrarre questo archivio.', 'Aucun outil pour décompresser cette archive n’a été trouvé.'),
+('Mark as unread', 'Marcar como no leído', '标记为未读', 'Marcar como não lido', 'Segna come non letto', 'Marquer comme non lu'),
+('Forget the reading position so the book starts again from the beginning', 'Olvida la posición de lectura para empezar el libro desde el principio', '清除阅读位置，从头开始阅读', 'Esquece a posição de leitura para recomeçar o livro do início', 'Dimentica la posizione di lettura per ricominciare il libro dall’inizio', 'Oublie la position de lecture pour reprendre le livre au début'),
 ]
 
 def main():

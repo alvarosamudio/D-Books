@@ -853,6 +853,14 @@
         <source>PDF and comics</source>
         <translation>PDF 和漫画</translation>
     </message>
+    <message>
+        <source>Mark as unread</source>
+        <translation>标记为未读</translation>
+    </message>
+    <message>
+        <source>Forget the reading position so the book starts again from the beginning</source>
+        <translation>清除阅读位置，从头开始阅读</translation>
+    </message>
 </context>
 <context>
     <name>DBooks::PageProvider</name>

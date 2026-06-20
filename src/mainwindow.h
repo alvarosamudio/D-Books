@@ -66,6 +66,7 @@ private:
     void editSelected();
     void toggleFavorite();
     void toggleFinished();
+    void startOver();
     void addSelectionToCollection(const QString &name);
     void newCollection(bool addSelection);
     void continueReading();
@@ -100,6 +101,7 @@ private:
     QAction *m_infoAct = nullptr;
     QAction *m_favoriteAct = nullptr;
     QAction *m_finishedAct = nullptr;
+    QAction *m_unreadAct = nullptr;
     QAction *m_collectionAct = nullptr;
     QAction *m_removeAct = nullptr;
     QAction *m_coversAct = nullptr;

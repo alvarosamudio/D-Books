@@ -252,6 +252,7 @@ QWidget *MainWindow::buildLibraryPage()
             menu.addSeparator();
             menu.addAction(m_favoriteAct);
             menu.addAction(m_finishedAct);
+            menu.addAction(m_unreadAct);
             menu.addAction(m_collectionAct);
             menu.addAction(themeIcon(QStringLiteral("folder-open")), tr("Show file"), this, [this] {
                 if (const Book *b = Library::instance()->find(m_shelf->selectedIds().first()))
@@ -298,6 +299,8 @@ void MainWindow::buildLibraryRibbon()
     m_finishedAct = action(QStringLiteral("book-open"), tr("Finished"), tr("Mark the book as read to the end"));
     m_finishedAct->setCheckable(true);
     connect(m_finishedAct, &QAction::triggered, this, &MainWindow::toggleFinished);
+    m_unreadAct = action(QStringLiteral("refresh"), tr("Mark as unread"), tr("Forget the reading position so the book starts again from the beginning"));
+    connect(m_unreadAct, &QAction::triggered, this, &MainWindow::startOver);
     m_collectionAct = action(QStringLiteral("collection"), tr("Collection"), tr("Add the selected books to a collection"));
     auto *collectionMenu = new QMenu(this);
     m_collectionAct->setMenu(collectionMenu);
@@ -315,7 +318,8 @@ void MainWindow::buildLibraryRibbon()
     organise->addSmall(m_favoriteAct, 1, 0, true);
     organise->addSmall(m_finishedAct, 2, 0, true);
     organise->addSmall(m_collectionAct, 0, 1, true);
-    organise->addSmall(m_removeAct, 1, 1, true);
+    organise->addSmall(m_unreadAct, 1, 1, true);
+    organise->addSmall(m_removeAct, 2, 1, true);
 
     RibbonGroup *find = home->addGroup(tr("Find"));
     m_librarySearch = new DSearchEdit(find);
@@ -883,6 +887,7 @@ void MainWindow::updateLibraryActions()
     m_infoAct->setEnabled(ids.size() == 1);
     m_favoriteAct->setEnabled(any);
     m_finishedAct->setEnabled(any);
+    m_unreadAct->setEnabled(any);
     m_collectionAct->setEnabled(any);
     m_removeAct->setEnabled(any);
     bool fav = any, fin = any;
@@ -963,6 +968,20 @@ void MainWindow::toggleFavorite()
         if (const Book *b = Library::instance()->find(id)) {
             Book copy = *b;
             copy.favorite = on;
+            Library::instance()->update(copy);
+        }
+    updateLibraryActions();
+}
+
+void MainWindow::startOver()
+{
+    for (const QString &id : m_shelf->selectedIds())
+        if (const Book *b = Library::instance()->find(id)) {
+            Book copy = *b;
+            copy.progress = 0;
+            copy.position.clear();
+            copy.finished = false;
+            copy.lastOpened = QDateTime();
             Library::instance()->update(copy);
         }
     updateLibraryActions();

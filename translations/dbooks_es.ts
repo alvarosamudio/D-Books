@@ -853,6 +853,14 @@
         <source>PDF and comics</source>
         <translation>PDF y cómics</translation>
     </message>
+    <message>
+        <source>Mark as unread</source>
+        <translation>Marcar como no leído</translation>
+    </message>
+    <message>
+        <source>Forget the reading position so the book starts again from the beginning</source>
+        <translation>Olvida la posición de lectura para empezar el libro desde el principio</translation>
+    </message>
 </context>
 <context>
     <name>DBooks::PageProvider</name>
