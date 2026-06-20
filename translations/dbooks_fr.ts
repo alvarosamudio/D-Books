@@ -240,6 +240,621 @@
     </message>
 </context>
 <context>
+    <name>DBooks::MainWindow</name>
+    <message numerus="yes">
+        <source>Adding %n book(s)…</source>
+        <translation><numerusform>Ajout de %n livre…</numerusform><numerusform>Ajout de %n livres…</numerusform></translation>
+    </message>
+    <message>
+        <source>Adding books… %1 of %2</source>
+        <translation>Ajout des livres… %1 sur %2</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n book(s) added to the library.</source>
+        <translation><numerusform>%n livre ajouté à la bibliothèque.</numerusform><numerusform>%n livres ajoutés à la bibliothèque.</numerusform></translation>
+    </message>
+    <message numerus="yes">
+        <source>%n already there.</source>
+        <translation><numerusform>%n y était déjà.</numerusform><numerusform>%n y étaient déjà.</numerusform></translation>
+    </message>
+    <message>
+        <source>Some files could not be added</source>
+        <translation>Certains fichiers n’ont pas pu être ajoutés</translation>
+    </message>
+    <message>
+        <source>OK</source>
+        <translation>OK</translation>
+    </message>
+    <message>
+        <source>Your library is empty</source>
+        <translation>Votre bibliothèque est vide</translation>
+    </message>
+    <message>
+        <source>Drag books here or use Add books. EPUB, PDF, MOBI, AZW3, FB2, comics, DjVu, text and office documents can be read.</source>
+        <translation>Glissez des livres ici ou utilisez Ajouter des livres. EPUB, PDF, MOBI, AZW3, FB2, bandes dessinées, DjVu, textes et documents bureautiques sont lisibles.</translation>
+    </message>
+    <message>
+        <source>Rename collection</source>
+        <translation>Renommer la collection</translation>
+    </message>
+    <message>
+        <source>Name</source>
+        <translation>Nom</translation>
+    </message>
+    <message>
+        <source>Delete the collection “%1”?</source>
+        <translation>Supprimer la collection « %1 » ?</translation>
+    </message>
+    <message>
+        <source>The books stay in the library.</source>
+        <translation>Les livres restent dans la bibliothèque.</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Annuler</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>Supprimer</translation>
+    </message>
+    <message>
+        <source>Add books…</source>
+        <translation>Ajouter des livres…</translation>
+    </message>
+    <message>
+        <source>Add folder…</source>
+        <translation>Ajouter un dossier…</translation>
+    </message>
+    <message>
+        <source>Show file</source>
+        <translation>Afficher le fichier</translation>
+    </message>
+    <message>
+        <source>Home</source>
+        <translation>Accueil</translation>
+    </message>
+    <message>
+        <source>Add</source>
+        <translation>Ajouter</translation>
+    </message>
+    <message>
+        <source>Add book files to the library</source>
+        <translation>Ajoute des fichiers de livres à la bibliothèque</translation>
+    </message>
+    <message>
+        <source>Add every book in a folder and its subfolders</source>
+        <translation>Ajoute tous les livres d’un dossier et de ses sous-dossiers</translation>
+    </message>
+    <message>
+        <source>Read</source>
+        <translation>Lire</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>Ouvrir</translation>
+    </message>
+    <message>
+        <source>Open the selected book</source>
+        <translation>Ouvre le livre sélectionné</translation>
+    </message>
+    <message>
+        <source>Continue reading</source>
+        <translation>Reprendre la lecture</translation>
+    </message>
+    <message>
+        <source>Open the book you read last</source>
+        <translation>Ouvre le dernier livre lu</translation>
+    </message>
+    <message>
+        <source>Organise</source>
+        <translation>Organiser</translation>
+    </message>
+    <message>
+        <source>Information…</source>
+        <translation>Informations…</translation>
+    </message>
+    <message>
+        <source>See and edit the details of the book</source>
+        <translation>Voir et modifier les détails du livre</translation>
+    </message>
+    <message>
+        <source>Favourite</source>
+        <translation>Favori</translation>
+    </message>
+    <message>
+        <source>Add to or remove from your favourites</source>
+        <translation>Ajouter ou retirer de vos favoris</translation>
+    </message>
+    <message>
+        <source>Finished</source>
+        <translation>Terminé</translation>
+    </message>
+    <message>
+        <source>Mark the book as read to the end</source>
+        <translation>Marque le livre comme lu jusqu’au bout</translation>
+    </message>
+    <message>
+        <source>Collection</source>
+        <translation>Collection</translation>
+    </message>
+    <message>
+        <source>Add the selected books to a collection</source>
+        <translation>Ajoute les livres sélectionnés à une collection</translation>
+    </message>
+    <message>
+        <source>New collection…</source>
+        <translation>Nouvelle collection…</translation>
+    </message>
+    <message>
+        <source>Remove</source>
+        <translation>Retirer</translation>
+    </message>
+    <message>
+        <source>Remove the selected books from the library</source>
+        <translation>Retire les livres sélectionnés de la bibliothèque</translation>
+    </message>
+    <message>
+        <source>Find</source>
+        <translation>Rechercher</translation>
+    </message>
+    <message>
+        <source>Title, author, series or tag</source>
+        <translation>Titre, auteur, série ou étiquette</translation>
+    </message>
+    <message>
+        <source>View</source>
+        <translation>Affichage</translation>
+    </message>
+    <message>
+        <source>Bookcase</source>
+        <translation>Bibliothèque</translation>
+    </message>
+    <message>
+        <source>Covers</source>
+        <translation>Couvertures</translation>
+    </message>
+    <message>
+        <source>Books show their covers</source>
+        <translation>Les livres montrent leur couverture</translation>
+    </message>
+    <message>
+        <source>Spines</source>
+        <translation>Dos</translation>
+    </message>
+    <message>
+        <source>Books stand side by side showing their spines</source>
+        <translation>Les livres sont rangés côte à côte, dos visible</translation>
+    </message>
+    <message>
+        <source>Size</source>
+        <translation>Taille</translation>
+    </message>
+    <message>
+        <source>Small</source>
+        <translation>Petit</translation>
+    </message>
+    <message>
+        <source>Medium</source>
+        <translation>Moyen</translation>
+    </message>
+    <message>
+        <source>Large</source>
+        <translation>Grand</translation>
+    </message>
+    <message>
+        <source>Sort by</source>
+        <translation>Trier par</translation>
+    </message>
+    <message>
+        <source>Title</source>
+        <translation>Titre</translation>
+    </message>
+    <message>
+        <source>Author</source>
+        <translation>Auteur</translation>
+    </message>
+    <message>
+        <source>Recently read</source>
+        <translation>Lus récemment</translation>
+    </message>
+    <message>
+        <source>Recently added</source>
+        <translation>Ajoutés récemment</translation>
+    </message>
+    <message>
+        <source>Wood</source>
+        <translation>Bois</translation>
+    </message>
+    <message>
+        <source>Show</source>
+        <translation>Afficher</translation>
+    </message>
+    <message>
+        <source>Title plates</source>
+        <translation>Plaques de titre</translation>
+    </message>
+    <message>
+        <source>Brass plates with the titles under the covers</source>
+        <translation>Plaques de laiton avec les titres sous les couvertures</translation>
+    </message>
+    <message>
+        <source>Shelves panel</source>
+        <translation>Panneau des étagères</translation>
+    </message>
+    <message>
+        <source>Show the list of shelves and collections</source>
+        <translation>Affiche la liste des étagères et collections</translation>
+    </message>
+    <message>
+        <source>Library</source>
+        <translation>Bibliothèque</translation>
+    </message>
+    <message>
+        <source>Position in the book</source>
+        <translation>Position dans le livre</translation>
+    </message>
+    <message>
+        <source>Page %1</source>
+        <translation>Page %1</translation>
+    </message>
+    <message>
+        <source>Turn the page</source>
+        <translation>Tourner la page</translation>
+    </message>
+    <message>
+        <source>Previous</source>
+        <translation>Précédente</translation>
+    </message>
+    <message>
+        <source>Previous page</source>
+        <translation>Page précédente</translation>
+    </message>
+    <message>
+        <source>Next</source>
+        <translation>Suivante</translation>
+    </message>
+    <message>
+        <source>Next page</source>
+        <translation>Page suivante</translation>
+    </message>
+    <message>
+        <source>Go to</source>
+        <translation>Aller à</translation>
+    </message>
+    <message>
+        <source>Beginning</source>
+        <translation>Début</translation>
+    </message>
+    <message>
+        <source>Go to the first page</source>
+        <translation>Aller à la première page</translation>
+    </message>
+    <message>
+        <source>End</source>
+        <translation>Fin</translation>
+    </message>
+    <message>
+        <source>Go to the last page</source>
+        <translation>Aller à la dernière page</translation>
+    </message>
+    <message>
+        <source>Page…</source>
+        <translation>Page…</translation>
+    </message>
+    <message>
+        <source>Go to a page number</source>
+        <translation>Aller à un numéro de page</translation>
+    </message>
+    <message>
+        <source>Navigate</source>
+        <translation>Naviguer</translation>
+    </message>
+    <message>
+        <source>Contents</source>
+        <translation>Sommaire</translation>
+    </message>
+    <message>
+        <source>Show the contents, bookmarks and search</source>
+        <translation>Affiche le sommaire, les signets et la recherche</translation>
+    </message>
+    <message>
+        <source>Bookmark</source>
+        <translation>Signet</translation>
+    </message>
+    <message>
+        <source>Keep this page with a bookmark</source>
+        <translation>Garder cette page avec un signet</translation>
+    </message>
+    <message>
+        <source>Bookmarks</source>
+        <translation>Signets</translation>
+    </message>
+    <message>
+        <source>List the bookmarks of the book</source>
+        <translation>Liste les signets du livre</translation>
+    </message>
+    <message>
+        <source>Search in the book</source>
+        <translation>Rechercher dans le livre</translation>
+    </message>
+    <message>
+        <source>Pages</source>
+        <translation>Pages</translation>
+    </message>
+    <message>
+        <source>Automatic</source>
+        <translation>Automatique</translation>
+    </message>
+    <message>
+        <source>One page</source>
+        <translation>Une page</translation>
+    </message>
+    <message>
+        <source>Two pages</source>
+        <translation>Deux pages</translation>
+    </message>
+    <message>
+        <source>Cover alone</source>
+        <translation>Couverture seule</translation>
+    </message>
+    <message>
+        <source>Show the first page of PDF and comic books on its own, like a printed book</source>
+        <translation>Affiche seule la première page des PDF et bandes dessinées, comme un livre imprimé</translation>
+    </message>
+    <message>
+        <source>Page turn</source>
+        <translation>Tourne-page</translation>
+    </message>
+    <message>
+        <source>Page curl</source>
+        <translation>Page courbée</translation>
+    </message>
+    <message>
+        <source>Slide</source>
+        <translation>Glisser</translation>
+    </message>
+    <message>
+        <source>Fade</source>
+        <translation>Fondu</translation>
+    </message>
+    <message>
+        <source>No animation</source>
+        <translation>Sans animation</translation>
+    </message>
+    <message>
+        <source>Speed</source>
+        <translation>Vitesse</translation>
+    </message>
+    <message>
+        <source>How fast pages turn</source>
+        <translation>Vitesse à laquelle les pages tournent</translation>
+    </message>
+    <message>
+        <source>Slow</source>
+        <translation>Lente</translation>
+    </message>
+    <message>
+        <source>Normal</source>
+        <translation>Normale</translation>
+    </message>
+    <message>
+        <source>Fast</source>
+        <translation>Rapide</translation>
+    </message>
+    <message>
+        <source>Paper</source>
+        <translation>Papier</translation>
+    </message>
+    <message>
+        <source>Day</source>
+        <translation>Jour</translation>
+    </message>
+    <message>
+        <source>Sepia</source>
+        <translation>Sépia</translation>
+    </message>
+    <message>
+        <source>Night</source>
+        <translation>Nuit</translation>
+    </message>
+    <message>
+        <source>Dark pages at night</source>
+        <translation>Pages sombres la nuit</translation>
+    </message>
+    <message>
+        <source>Show PDF, DjVu and comic pages with light text on dark paper in the Night theme</source>
+        <translation>Dans le thème Nuit, affiche les pages PDF, DjVu et BD en texte clair sur papier sombre</translation>
+    </message>
+    <message>
+        <source>Whole page</source>
+        <translation>Page entière</translation>
+    </message>
+    <message>
+        <source>Fit the whole page in the window</source>
+        <translation>Ajuste la page entière à la fenêtre</translation>
+    </message>
+    <message>
+        <source>Zoom in</source>
+        <translation>Zoom avant</translation>
+    </message>
+    <message>
+        <source>Zoom out</source>
+        <translation>Zoom arrière</translation>
+    </message>
+    <message>
+        <source>Window</source>
+        <translation>Fenêtre</translation>
+    </message>
+    <message>
+        <source>Full screen</source>
+        <translation>Plein écran</translation>
+    </message>
+    <message>
+        <source>Read without distractions (F11)</source>
+        <translation>Lire sans distraction (F11)</translation>
+    </message>
+    <message>
+        <source>Text</source>
+        <translation>Texte</translation>
+    </message>
+    <message>
+        <source>Font</source>
+        <translation>Police</translation>
+    </message>
+    <message>
+        <source>Smaller text</source>
+        <translation>Texte plus petit</translation>
+    </message>
+    <message>
+        <source>Larger text</source>
+        <translation>Texte plus grand</translation>
+    </message>
+    <message>
+        <source>Spacing</source>
+        <translation>Espacement</translation>
+    </message>
+    <message>
+        <source>Line spacing</source>
+        <translation>Interligne</translation>
+    </message>
+    <message>
+        <source>Margins</source>
+        <translation>Marges</translation>
+    </message>
+    <message>
+        <source>Narrow</source>
+        <translation>Étroites</translation>
+    </message>
+    <message>
+        <source>Wide</source>
+        <translation>Larges</translation>
+    </message>
+    <message>
+        <source>Style</source>
+        <translation>Style</translation>
+    </message>
+    <message>
+        <source>Justify</source>
+        <translation>Justifier</translation>
+    </message>
+    <message>
+        <source>Align the text to both margins</source>
+        <translation>Aligne le texte sur les deux marges</translation>
+    </message>
+    <message>
+        <source>Book fonts</source>
+        <translation>Polices du livre</translation>
+    </message>
+    <message>
+        <source>Keep the fonts and sizes chosen by the publisher</source>
+        <translation>Garde les polices et tailles choisies par l’éditeur</translation>
+    </message>
+    <message>
+        <source>Copy added books into the library folder</source>
+        <translation>Copier les livres ajoutés dans le dossier de la bibliothèque</translation>
+    </message>
+    <message>
+        <source>Open the library folder</source>
+        <translation>Ouvrir le dossier de la bibliothèque</translation>
+    </message>
+    <message>
+        <source>Change the library folder…</source>
+        <translation>Changer le dossier de la bibliothèque…</translation>
+    </message>
+    <message>
+        <source>Library folder</source>
+        <translation>Dossier de la bibliothèque</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n book(s)</source>
+        <translation><numerusform>%n livre</numerusform><numerusform>%n livres</numerusform></translation>
+    </message>
+    <message numerus="yes">
+        <source>%1 of %n book(s)</source>
+        <translation><numerusform>%1 sur %n livre</numerusform><numerusform>%1 sur %n livres</numerusform></translation>
+    </message>
+    <message>
+        <source>No books found</source>
+        <translation>Aucun livre trouvé</translation>
+    </message>
+    <message>
+        <source>Nothing on this shelf matches “%1”.</source>
+        <translation>Rien sur cette étagère ne correspond à « %1 ».</translation>
+    </message>
+    <message>
+        <source>This shelf is empty</source>
+        <translation>Cette étagère est vide</translation>
+    </message>
+    <message>
+        <source>Books you mark this way will appear here.</source>
+        <translation>Les livres marqués ainsi apparaîtront ici.</translation>
+    </message>
+    <message>
+        <source>Add books</source>
+        <translation>Ajouter des livres</translation>
+    </message>
+    <message>
+        <source>Add a folder of books</source>
+        <translation>Ajouter un dossier de livres</translation>
+    </message>
+    <message>
+        <source>Remove “%1” from the library?</source>
+        <translation>Retirer « %1 » de la bibliothèque ?</translation>
+    </message>
+    <message numerus="yes">
+        <source>Remove %n book(s) from the library?</source>
+        <translation><numerusform>Retirer %n livre de la bibliothèque ?</numerusform><numerusform>Retirer %n livres de la bibliothèque ?</numerusform></translation>
+    </message>
+    <message>
+        <source>Copies kept in the library folder can be deleted too; files elsewhere are never deleted.</source>
+        <translation>Les copies gardées dans le dossier de la bibliothèque peuvent aussi être supprimées ; les fichiers ailleurs ne le sont jamais.</translation>
+    </message>
+    <message>
+        <source>Remove and delete copies</source>
+        <translation>Retirer et supprimer les copies</translation>
+    </message>
+    <message>
+        <source>New collection</source>
+        <translation>Nouvelle collection</translation>
+    </message>
+    <message>
+        <source>The file of “%1” is missing: %2</source>
+        <translation>Le fichier de « %1 » est introuvable : %2</translation>
+    </message>
+    <message>
+        <source>“%1” could not be opened. %2</source>
+        <translation>« %1 » n’a pas pu être ouvert. %2</translation>
+    </message>
+    <message>
+        <source>Pages %1–%2 of %3</source>
+        <translation>Pages %1–%2 sur %3</translation>
+    </message>
+    <message>
+        <source>Page %1 of %2</source>
+        <translation>Page %1 sur %2</translation>
+    </message>
+    <message>
+        <source>Counting pages…</source>
+        <translation>Comptage des pages…</translation>
+    </message>
+    <message>
+        <source>Go to page</source>
+        <translation>Aller à la page</translation>
+    </message>
+    <message>
+        <source>Page (1–%1)</source>
+        <translation>Page (1–%1)</translation>
+    </message>
+    <message>
+        <source>Position in the book (%)</source>
+        <translation>Position dans le livre (%)</translation>
+    </message>
+    <message>
+        <source>PDF and comics</source>
+        <translation>PDF et BD</translation>
+    </message>
+</context>
+<context>
     <name>DBooks::PageProvider</name>
     <message>
         <source>Page %1</source>
