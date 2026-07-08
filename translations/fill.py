@@ -243,6 +243,8 @@ T = [
 ('Return to where you were before the last jump', 'Vuelve a donde estabas antes del último salto', '返回上次跳转前的位置', 'Volta ao sítio onde estava antes do último salto', 'Torna dove eri prima dell’ultimo salto', 'Revient là où vous étiez avant le dernier saut'),
 ('Forward', 'Adelante', '前进', 'Avançar', 'Avanti', 'Suivant'),
 ('Go again to the place you came back from', 'Vuelve al lugar del que regresaste', '再次前往刚才返回前的位置', 'Vai de novo ao sítio de onde voltou', 'Torna al punto da cui eri tornato', 'Retourne à l’endroit d’où vous êtes revenu'),
+('Default size', 'Tamaño predeterminado', '默认大小', 'Tamanho predefinido', 'Dimensione predefinita', 'Taille par défaut'),
+('Back to the default text size', 'Vuelve al tamaño de texto predeterminado', '恢复默认文字大小', 'Volta ao tamanho de texto predefinido', 'Torna alla dimensione predefinita del testo', 'Revient à la taille de texte par défaut'),
 ]
 
 def main():

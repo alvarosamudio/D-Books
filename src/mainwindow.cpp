@@ -712,11 +712,28 @@ void MainWindow::buildReaderRibbon()
         m_settings.fontSize = qMin(40, m_settings.fontSize + 1);
         applyReaderSettings();
     });
+    QAction *resetSize = action(QStringLiteral("font"), tr("Default size"), tr("Back to the default text size"));
+    resetSize->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_0));
+    connect(resetSize, &QAction::triggered, this, [this] {
+        m_settings.fontSize = ReaderSettings().fontSize;
+        applyReaderSettings();
+    });
+    // Ctrl+wheel steps are gathered so a fast wheel lays the text out once.
+    auto *sizeTimer = new QTimer(this);
+    sizeTimer->setSingleShot(true);
+    sizeTimer->setInterval(180);
+    connect(sizeTimer, &QTimer::timeout, this, &MainWindow::applyReaderSettings);
+    connect(m_view, &BookView::textSizeStep, this, [this, sizeTimer](int step) {
+        m_settings.fontSize = qBound(10, m_settings.fontSize + step, 40);
+        m_fontSizeLabel->setText(QStringLiteral("%1 px").arg(m_settings.fontSize));
+        sizeTimer->start();
+    });
     font->addSmall(smaller, 1, 0);
     font->addSmall(larger, 1, 1);
     m_fontSizeLabel = new QLabel(font);
     font->addWidget(m_fontSizeLabel, 1, 2);
-    m_textActions << smaller << larger;
+    font->addSmall(resetSize, 2, 0);
+    m_textActions << smaller << larger << resetSize;
 
     RibbonGroup *spacing = text->addGroup(tr("Spacing"));
     QAction *lines = action(QStringLiteral("line-spacing"), tr("Line spacing"));

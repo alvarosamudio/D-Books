@@ -57,6 +57,8 @@ public Q_SLOTS:
 Q_SIGNALS:
     void currentChanged();
     void historyChanged();
+    // Ctrl+wheel over reflowable text: +1 larger, -1 smaller.
+    void textSizeStep(int step);
 
 protected:
     void paintEvent(QPaintEvent *event) override;

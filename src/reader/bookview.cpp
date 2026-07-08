@@ -861,6 +861,8 @@ void BookView::wheelEvent(QWheelEvent *event)
     if (event->modifiers() & Qt::ControlModifier) {
         if (m_provider && m_provider->isFixed())
             setZoom(m_zoom * (event->angleDelta().y() > 0 ? 1.15 : 1 / 1.15));
+        else if (m_provider && event->angleDelta().y() != 0)
+            Q_EMIT textSizeStep(event->angleDelta().y() > 0 ? 1 : -1);
         return;
     }
     if (m_zoom > 1.0) {

@@ -877,6 +877,14 @@
         <source>Go again to the place you came back from</source>
         <translation>Torna al punto da cui eri tornato</translation>
     </message>
+    <message>
+        <source>Default size</source>
+        <translation>Dimensione predefinita</translation>
+    </message>
+    <message>
+        <source>Back to the default text size</source>
+        <translation>Torna alla dimensione predefinita del testo</translation>
+    </message>
 </context>
 <context>
     <name>DBooks::PageProvider</name>

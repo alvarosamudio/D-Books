@@ -877,6 +877,14 @@
         <source>Go again to the place you came back from</source>
         <translation>再次前往刚才返回前的位置</translation>
     </message>
+    <message>
+        <source>Default size</source>
+        <translation>默认大小</translation>
+    </message>
+    <message>
+        <source>Back to the default text size</source>
+        <translation>恢复默认文字大小</translation>
+    </message>
 </context>
 <context>
     <name>DBooks::PageProvider</name>
