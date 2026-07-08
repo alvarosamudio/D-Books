@@ -46,6 +46,13 @@ int main(int argc, char *argv[])
                 << "toc: " << doc->toc().size() << Qt::endl;
             for (const TocEntry &e : doc->toc().mid(0, 8))
                 out << "  " << QString(e.level * 2, QLatin1Char(' ')) << e.title << " -> " << (e.page >= 0 ? QStringLiteral("p%1").arg(e.page) : QStringLiteral("c%1#%2").arg(e.chapter).arg(e.anchor)) << Qt::endl;
+            if (doc->layout() == BookDocument::Layout::Fixed) {
+                int links = 0;
+                for (int i = 0; i < qMin(doc->pageCount(), 20); ++i)
+                    for (const PageLink &l : doc->links(i))
+                        out << "  link p" << i << " " << (l.page >= 0 ? QStringLiteral("-> page %1").arg(l.page) : l.url) << Qt::endl, ++links;
+                out << "links (first 20 pages): " << links << Qt::endl;
+            }
             if (doc->chapterCount() > 0)
                 out << "first chapter chars: " << doc->chapterHtml(0).size() << Qt::endl;
         }

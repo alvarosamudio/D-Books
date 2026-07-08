@@ -31,6 +31,14 @@ struct BookMeta {
     QStringList subjects;
 };
 
+// A link on a fixed-layout page: area in fractions of the page; either a
+// page of the book or an address outside it.
+struct PageLink {
+    QRectF area;
+    int page = -1;
+    QString url;
+};
+
 struct TocEntry {
     QString title;
     int level = 0;
@@ -94,6 +102,12 @@ public:
     {
         Q_UNUSED(page)
         Q_UNUSED(text)
+        return {};
+    }
+    // Links of a page (fixed layout). Callers lock mutex().
+    virtual QList<PageLink> links(int page)
+    {
+        Q_UNUSED(page)
         return {};
     }
     QMutex *mutex() { return &m_mutex; }

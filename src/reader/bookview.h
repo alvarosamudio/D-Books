@@ -104,6 +104,8 @@ private:
     void paintGutter(QPainter &p, qreal dx);
     void paintCurl(QPainter &p, const QPointF &corner);
     QImage pageImage(PageRef ref, const QRectF &rect);
+    // Point as fractions of the page shown in rect (fixed pages keep their proportions).
+    QPointF pageFraction(const QRectF &rect, PageRef ref, const QPointF &pos) const;
     Face faceFor(const Spread &s, bool right) const;
 
     QPointer<PageProvider> m_provider;

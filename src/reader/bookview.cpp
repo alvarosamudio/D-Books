@@ -466,6 +466,17 @@ QImage BookView::pageImage(PageRef ref, const QRectF &rect)
     return m_provider->image(ref, (rect.size() * dpr).toSize());
 }
 
+QPointF BookView::pageFraction(const QRectF &rect, PageRef ref, const QPointF &pos) const
+{
+    QRectF area = rect;
+    if (m_provider && m_provider->isFixed()) {
+        QSizeF size(m_provider->aspect(ref), 1);
+        size.scale(rect.size(), Qt::KeepAspectRatio);
+        area = QRectF(rect.center().x() - size.width() / 2, rect.center().y() - size.height() / 2, size.width(), size.height());
+    }
+    return QPointF((pos.x() - area.left()) / area.width(), (pos.y() - area.top()) / area.height());
+}
+
 BookView::Face BookView::faceFor(const Spread &s, bool right) const
 {
     const PageRef r = right ? s.right : s.left;
@@ -757,8 +768,8 @@ void BookView::mouseMoveEvent(QMouseEvent *event)
         QString link;
         const QRectF &pageRect = (m_two && m_leftRect.contains(pos)) ? m_leftRect : m_rightRect;
         const PageRef ref = (m_two && m_leftRect.contains(pos)) ? m_spread.left : m_spread.right;
-        if (m_provider && !m_provider->isFixed() && pageRect.contains(pos) && ref.isValid())
-            link = m_provider->linkAt(ref, QPointF((pos.x() - pageRect.left()) / pageRect.width(), (pos.y() - pageRect.top()) / pageRect.height()));
+        if (m_provider && pageRect.contains(pos) && ref.isValid() && m_zoom == 1.0)
+            link = m_provider->linkAt(ref, pageFraction(pageRect, ref, pos));
         const bool nearCorner = (pos.x() > m_rightRect.right() - m_rightRect.width() * 0.18 && m_rightRect.contains(pos))
                                 || (m_two && pos.x() < m_leftRect.left() + m_leftRect.width() * 0.18 && m_leftRect.contains(pos));
         setCursor(!link.isEmpty() ? Qt::PointingHandCursor : (nearCorner && m_settings.turn == ReaderSettings::Curl) ? Qt::OpenHandCursor : Qt::ArrowCursor);
@@ -832,8 +843,8 @@ void BookView::mouseReleaseEvent(QMouseEvent *event)
         const bool onLeft = m_two && m_leftRect.contains(pos);
         const QRectF &pageRect = onLeft ? m_leftRect : m_rightRect;
         const PageRef ref = onLeft ? m_spread.left : m_spread.right;
-        if (pageRect.contains(pos) && ref.isValid() && !m_provider->isFixed()) {
-            const QString href = m_provider->linkAt(ref, QPointF((pos.x() - pageRect.left()) / pageRect.width(), (pos.y() - pageRect.top()) / pageRect.height()));
+        if (pageRect.contains(pos) && ref.isValid()) {
+            const QString href = m_provider->linkAt(ref, pageFraction(pageRect, ref, pos));
             if (!href.isEmpty()) {
                 const PageRef target = m_provider->followLink(ref, href);
                 if (target.isValid()) {

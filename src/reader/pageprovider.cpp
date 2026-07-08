@@ -933,6 +933,26 @@ public:
 
     QString snippet(PageRef ref) override { return PageProvider::tr("Page %1").arg(ref.page + 1); }
 
+    QString linkAt(PageRef ref, const QPointF &f) override
+    {
+        QList<PageLink> links;
+        {
+            QMutexLocker lock(m_doc->mutex());
+            links = m_doc->links(ref.page);
+        }
+        for (const PageLink &l : std::as_const(links))
+            if (l.area.contains(f))
+                return l.page >= 0 ? QStringLiteral("page:%1").arg(l.page) : l.url;
+        return {};
+    }
+
+    PageRef followLink(PageRef, const QString &href) override
+    {
+        if (!href.startsWith(QLatin1String("page:")))
+            return {};
+        return {0, qBound(0, href.mid(5).toInt(), m_doc->pageCount() - 1)};
+    }
+
 private:
     void want(int page, const QSize &px, bool force = false)
     {

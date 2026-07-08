@@ -93,7 +93,38 @@ public:
         return out;
     }
 
+    QList<PageLink> links(int page) override
+    {
+        auto cached = m_links.constFind(page);
+        if (cached != m_links.constEnd())
+            return *cached;
+        QList<PageLink> out;
+        std::unique_ptr<Poppler::Page> p(m_doc->page(page));
+        if (p) {
+            for (const std::unique_ptr<Poppler::Link> &link : p->links()) {
+                PageLink l;
+                l.area = link->linkArea().normalized();
+                if (link->linkType() == Poppler::Link::Goto) {
+                    const auto *go = static_cast<const Poppler::LinkGoto *>(link.get());
+                    if (go->isExternal())
+                        continue;
+                    l.page = go->destination().pageNumber() - 1;
+                } else if (link->linkType() == Poppler::Link::Browse) {
+                    l.url = static_cast<const Poppler::LinkBrowse *>(link.get())->url();
+                } else {
+                    continue;
+                }
+                if (!l.area.isEmpty() && (l.page >= 0 || !l.url.isEmpty()))
+                    out << l;
+            }
+        }
+        m_links.insert(page, out);
+        return out;
+    }
+
 private:
+    QHash<int, QList<PageLink>> m_links;
+
     void readOutline(const QList<Poppler::OutlineItem> &items, int level)
     {
         for (const Poppler::OutlineItem &item : items) {
