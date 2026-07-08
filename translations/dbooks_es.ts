@@ -861,6 +861,22 @@
         <source>Forget the reading position so the book starts again from the beginning</source>
         <translation>Olvida la posición de lectura para empezar el libro desde el principio</translation>
     </message>
+    <message>
+        <source>Back</source>
+        <translation>Atrás</translation>
+    </message>
+    <message>
+        <source>Return to where you were before the last jump</source>
+        <translation>Vuelve a donde estabas antes del último salto</translation>
+    </message>
+    <message>
+        <source>Forward</source>
+        <translation>Adelante</translation>
+    </message>
+    <message>
+        <source>Go again to the place you came back from</source>
+        <translation>Vuelve al lugar del que regresaste</translation>
+    </message>
 </context>
 <context>
     <name>DBooks::PageProvider</name>

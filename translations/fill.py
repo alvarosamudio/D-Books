@@ -239,6 +239,10 @@ T = [
 ('No tool to unpack this archive was found.', 'No se encontró ninguna herramienta para descomprimir este archivo.', '未找到可解压此压缩包的工具。', 'Não foi encontrada nenhuma ferramenta para extrair este arquivo.', 'Nessuno strumento trovato per estrarre questo archivio.', 'Aucun outil pour décompresser cette archive n’a été trouvé.'),
 ('Mark as unread', 'Marcar como no leído', '标记为未读', 'Marcar como não lido', 'Segna come non letto', 'Marquer comme non lu'),
 ('Forget the reading position so the book starts again from the beginning', 'Olvida la posición de lectura para empezar el libro desde el principio', '清除阅读位置，从头开始阅读', 'Esquece a posição de leitura para recomeçar o livro do início', 'Dimentica la posizione di lettura per ricominciare il libro dall’inizio', 'Oublie la position de lecture pour reprendre le livre au début'),
+('Back', 'Atrás', '后退', 'Voltar', 'Indietro', 'Retour'),
+('Return to where you were before the last jump', 'Vuelve a donde estabas antes del último salto', '返回上次跳转前的位置', 'Volta ao sítio onde estava antes do último salto', 'Torna dove eri prima dell’ultimo salto', 'Revient là où vous étiez avant le dernier saut'),
+('Forward', 'Adelante', '前进', 'Avançar', 'Avanti', 'Suivant'),
+('Go again to the place you came back from', 'Vuelve al lugar del que regresaste', '再次前往刚才返回前的位置', 'Vai de novo ao sítio de onde voltou', 'Torna al punto da cui eri tornato', 'Retourne à l’endroit d’où vous êtes revenu'),
 ]
 
 def main():

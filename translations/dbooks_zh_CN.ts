@@ -861,6 +861,22 @@
         <source>Forget the reading position so the book starts again from the beginning</source>
         <translation>清除阅读位置，从头开始阅读</translation>
     </message>
+    <message>
+        <source>Back</source>
+        <translation>后退</translation>
+    </message>
+    <message>
+        <source>Return to where you were before the last jump</source>
+        <translation>返回上次跳转前的位置</translation>
+    </message>
+    <message>
+        <source>Forward</source>
+        <translation>前进</translation>
+    </message>
+    <message>
+        <source>Go again to the place you came back from</source>
+        <translation>再次前往刚才返回前的位置</translation>
+    </message>
 </context>
 <context>
     <name>DBooks::PageProvider</name>

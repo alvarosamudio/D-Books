@@ -381,6 +381,20 @@ const QHash<QString, Painter> &painters()
             k.line(5, 12, 18.5, 12, 2);
             k.head(19, 12, 0, 6);
         });
+        m.insert(QStringLiteral("history-back"), [](Pen &k) {
+            QPainterPath pp;
+            pp.moveTo(19, 18);
+            pp.cubicTo(19, 10, 14, 8, 6.5, 8);
+            k.path(pp);
+            k.head(5.5, 8, 180, 4.5);
+        });
+        m.insert(QStringLiteral("history-forward"), [](Pen &k) {
+            QPainterPath pp;
+            pp.moveTo(5, 18);
+            pp.cubicTo(5, 10, 10, 8, 17.5, 8);
+            k.path(pp);
+            k.head(18.5, 8, 0, 4.5);
+        });
         m.insert(QStringLiteral("go-first"), [](Pen &k) {
             k.line(5, 5, 5, 19, 2);
             k.poly(QPolygonF{{18, 5}, {9.5, 12}, {18, 19}});

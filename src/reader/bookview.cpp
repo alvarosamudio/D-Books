@@ -91,6 +91,9 @@ void BookView::setProvider(PageProvider *provider, const QColor &boardColor, con
     m_position = position;
     m_zoom = 1;
     m_pan = QPointF();
+    m_back.clear();
+    m_forwardStack.clear();
+    Q_EMIT historyChanged();
     if (!provider)
         return;
     connect(provider, &PageProvider::pageReady, this, qOverload<>(&QWidget::update));
@@ -136,7 +139,40 @@ void BookView::goTo(PageRef page)
     m_anim.stop();
     m_turning = false;
     m_queued = 0;
-    setCurrentSpread(spreadAt(page));
+    const Spread target = spreadAt(page);
+    if (!target.isValid() || target == m_spread)
+        return;
+    // Remember where the jump started, for Back.
+    m_back << m_position;
+    if (m_back.size() > 50)
+        m_back.removeFirst();
+    m_forwardStack.clear();
+    setCurrentSpread(target);
+    Q_EMIT historyChanged();
+}
+
+void BookView::goBack()
+{
+    if (!m_provider || m_back.isEmpty())
+        return;
+    m_forwardStack << m_position;
+    const QString pos = m_back.takeLast();
+    m_anim.stop();
+    m_turning = false;
+    setCurrentSpread(spreadAt(m_provider->fromPosition(pos)));
+    Q_EMIT historyChanged();
+}
+
+void BookView::goForward()
+{
+    if (!m_provider || m_forwardStack.isEmpty())
+        return;
+    m_back << m_position;
+    const QString pos = m_forwardStack.takeLast();
+    m_anim.stop();
+    m_turning = false;
+    setCurrentSpread(spreadAt(m_provider->fromPosition(pos)));
+    Q_EMIT historyChanged();
 }
 
 void BookView::goToPosition(const QString &position)
@@ -696,6 +732,14 @@ void BookView::paintEvent(QPaintEvent *)
 void BookView::mousePressEvent(QMouseEvent *event)
 {
     setFocus();
+    if (event->button() == Qt::BackButton) {
+        goBack();
+        return;
+    }
+    if (event->button() == Qt::ForwardButton) {
+        goForward();
+        return;
+    }
     if (event->button() != Qt::LeftButton)
         return;
     m_pressed = true;

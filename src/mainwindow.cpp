@@ -534,6 +534,20 @@ void MainWindow::buildReaderRibbon()
     go->addSmall(first, 0, 0, true);
     go->addSmall(last, 1, 0, true);
     go->addSmall(page, 2, 0, true);
+    m_backAct = action(QStringLiteral("history-back"), tr("Back"), tr("Return to where you were before the last jump"), QStringLiteral("history-back"));
+    m_backAct->setShortcut(QKeySequence(Qt::ALT | Qt::Key_Left));
+    m_forwardAct = action(QStringLiteral("history-forward"), tr("Forward"), tr("Go again to the place you came back from"));
+    m_forwardAct->setShortcut(QKeySequence(Qt::ALT | Qt::Key_Right));
+    connect(m_backAct, &QAction::triggered, m_view, &BookView::goBack);
+    connect(m_forwardAct, &QAction::triggered, m_view, &BookView::goForward);
+    connect(m_view, &BookView::historyChanged, this, [this] {
+        m_backAct->setEnabled(m_view->canGoBack());
+        m_forwardAct->setEnabled(m_view->canGoForward());
+    });
+    m_backAct->setEnabled(false);
+    m_forwardAct->setEnabled(false);
+    go->addSmall(m_backAct, 0, 1, true);
+    go->addSmall(m_forwardAct, 1, 1, true);
 
     RibbonGroup *nav = read->addGroup(tr("Navigate"));
     m_contentsAct = action(QStringLiteral("contents"), tr("Contents"), tr("Show the contents, bookmarks and search"), QStringLiteral("contents"));

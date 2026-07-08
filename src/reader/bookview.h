@@ -33,6 +33,8 @@ public:
     QString currentPosition() const { return m_position; }
     void goTo(PageRef page);
     void goToPosition(const QString &position);
+    bool canGoBack() const { return !m_back.isEmpty(); }
+    bool canGoForward() const { return !m_forwardStack.isEmpty(); }
     bool canGoNext() const;
     bool canGoPrevious() const;
     bool isTwoPages() const { return m_two; }
@@ -47,10 +49,14 @@ public Q_SLOTS:
     void next();
     void previous();
     void goFirst();
+    // Back and forward through the jumps (links, contents, search, bookmarks).
+    void goBack();
+    void goForward();
     void goLast();
 
 Q_SIGNALS:
     void currentChanged();
+    void historyChanged();
 
 protected:
     void paintEvent(QPaintEvent *event) override;
@@ -103,6 +109,8 @@ private:
     QColor m_board;
     Spread m_spread;
     QString m_position;
+    QStringList m_back;
+    QStringList m_forwardStack;
     bool m_two = true;
     QRectF m_leftRect, m_rightRect; // pages (in single mode only the right one)
     double m_zoom = 1;

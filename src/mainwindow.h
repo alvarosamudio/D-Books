@@ -122,6 +122,8 @@ private:
     QLabel *m_fontSizeLabel = nullptr;
     QAction *m_prevAct = nullptr;
     QAction *m_nextAct = nullptr;
+    QAction *m_backAct = nullptr;
+    QAction *m_forwardAct = nullptr;
     QAction *m_contentsAct = nullptr;
     QAction *m_bookmarkAct = nullptr;
     QAction *m_fullScreenAct = nullptr;
