@@ -99,6 +99,10 @@ public:
     virtual void setHighlights(const QList<Highlight> &highlights) { Q_UNUSED(highlights) }
     static QColor highlightColor(const QString &name);
 
+    // The book's own cover is the hard cover of the book: its cover page
+    // (first PDF/comic page, EPUB cover chapter) is not shown as a page.
+    virtual void setCoverIsBoard(bool board) = 0;
+
     // Pauses background work (during animations).
     virtual void setBusy(bool busy) { Q_UNUSED(busy) }
 

@@ -77,15 +77,34 @@ BookView::BookView(QWidget *parent)
         update();
     });
     connect(&m_anim, &QVariantAnimation::finished, this, &BookView::finishTurn);
+    connect(&m_boardAnim, &QVariantAnimation::valueChanged, this, [this](const QVariant &v) {
+        m_boardT = v.toReal();
+        update();
+    });
+    connect(&m_boardAnim, &QVariantAnimation::finished, this, [this] {
+        m_boardTurning = false;
+        m_closed = !m_boardOpening;
+        if (m_provider)
+            m_provider->setBusy(false);
+        if (m_boardOpening)
+            setCurrentSpread(spreadAt(m_provider->first()));
+        update();
+        Q_EMIT currentChanged();
+    });
     m_wheelClock.start();
 }
 
-void BookView::setProvider(PageProvider *provider, const QColor &boardColor, const QString &position)
+void BookView::setProvider(PageProvider *provider, const QColor &boardColor, const QString &position,
+                           const QImage &cover, bool closed)
 {
     if (m_provider)
         disconnect(m_provider, nullptr, this, nullptr);
     m_anim.stop();
+    m_boardAnim.stop();
     m_turning = false;
+    m_boardTurning = false;
+    m_cover = cover;
+    m_closed = closed && provider;
     m_provider = provider;
     m_board = boardColor.isValid() ? boardColor : QColor(110, 40, 30);
     m_position = position;
@@ -140,6 +159,14 @@ void BookView::goTo(PageRef page)
     m_turning = false;
     m_queued = 0;
     const Spread target = spreadAt(page);
+    if (m_closed && target.isValid()) {
+        // A jump opens the closed book at once.
+        m_boardAnim.stop();
+        m_boardTurning = false;
+        m_closed = false;
+        setCurrentSpread(target);
+        return;
+    }
     if (!target.isValid() || target == m_spread)
         return;
     // Remember where the jump started, for Back.
@@ -193,12 +220,43 @@ void BookView::setCurrentSpread(const Spread &s)
 
 bool BookView::canGoNext() const
 {
-    return m_provider && following(m_spread).isValid();
+    return m_provider && (m_closed || following(m_spread).isValid());
 }
 
 bool BookView::canGoPrevious() const
 {
-    return m_provider && preceding(m_spread).isValid();
+    // From the first pages the book closes.
+    return m_provider && !m_closed;
+}
+
+QRectF BookView::coverRect() const
+{
+    const qreal shift = m_two ? -m_rightRect.width() / 2 : 0;
+    return m_rightRect.translated(shift, 0).adjusted(0, -8, 6, 8);
+}
+
+void BookView::startBoard(bool opening)
+{
+    if (!m_provider || m_boardTurning)
+        return;
+    m_boardOpening = opening;
+    m_boardTurning = true;
+    m_closed = false;
+    m_spread = spreadAt(m_provider->first());
+    m_provider->setBusy(true);
+    m_boardAnim.stop();
+    // Developer aid: DBOOKS_BOARD=<0..1> freezes the cover turn (screenshots).
+    static const double freeze = qEnvironmentVariable("DBOOKS_BOARD").toDouble();
+    if (freeze > 0) {
+        m_boardT = freeze;
+        update();
+        return;
+    }
+    m_boardAnim.setStartValue(opening ? 0.0 : 1.0);
+    m_boardAnim.setEndValue(opening ? 1.0 : 0.0);
+    m_boardAnim.setDuration(m_settings.turn == ReaderSettings::None ? 1 : int(m_settings.turnMs * 1.5));
+    m_boardAnim.setEasingCurve(QEasingCurve::InOutCubic);
+    m_boardAnim.start();
 }
 
 void BookView::setZoom(double zoom)
@@ -216,14 +274,22 @@ BookView::Spread BookView::spreadAt(PageRef page) const
 {
     if (!m_provider || !page.isValid())
         return {};
+    const PageRef first = m_provider->first();
+    if (m_provider->isFixed() && page.page < first.page)
+        page = first;
+    if (!m_provider->isFixed() && page.chapter < first.chapter)
+        page = first;
     if (!m_two)
         return {PageRef{}, page};
-    if (m_provider->isFixed()) {
-        if (m_settings.coverAlone && page.page == 0)
+    // As in a printed book, the first page is on the right, facing the
+    // inside of the cover; then pages go in pairs.
+    if (m_provider->isFixed() || page.chapter == first.chapter) {
+        const int rel = page.page - first.page;
+        if (rel == 0)
             return {PageRef{}, page};
-        const bool leftParity = m_settings.coverAlone ? (page.page % 2 == 1) : (page.page % 2 == 0);
-        const PageRef left = leftParity ? page : m_provider->prev(page);
-        return {left, m_provider->next(left)};
+        const PageRef left = rel % 2 == 1 ? page : m_provider->prev(page);
+        const PageRef right = m_provider->next(left);
+        return {left, right.isValid() && right.chapter == left.chapter ? right : PageRef{}};
     }
     // Reflowable: each chapter starts on a left page; an odd last page
     // leaves the right page blank, as in printed books.
@@ -337,6 +403,12 @@ void BookView::resizeEvent(QResizeEvent *event)
 
 void BookView::next()
 {
+    if (m_boardTurning)
+        return;
+    if (m_closed) {
+        startBoard(true);
+        return;
+    }
     if (m_turning) {
         if (m_queued < 3)
             ++m_queued;
@@ -347,6 +419,12 @@ void BookView::next()
 
 void BookView::previous()
 {
+    if (m_boardTurning || m_closed)
+        return;
+    if (!m_turning && !preceding(m_spread).isValid()) {
+        startBoard(false);
+        return;
+    }
     if (m_turning) {
         if (m_queued > -3)
             --m_queued;
@@ -713,6 +791,10 @@ void BookView::paintEvent(QPaintEvent *)
     paintDesk(p);
     if (!m_provider || m_rightRect.isEmpty())
         return;
+    if (m_closed || m_boardTurning) {
+        paintBoard(p, m_boardTurning ? m_boardT : 0);
+        return;
+    }
     if (!m_turning) {
         paintSpread(p, m_spread, 0);
         return;
@@ -736,6 +818,92 @@ void BookView::paintEvent(QPaintEvent *)
         paintCurl(p, m_useCorner ? m_corner : cornerPath(m_t));
         break;
     }
+}
+
+// The front board is stiff: it does not bend like paper but turns whole
+// around the spine, in perspective, showing the inside of the cover.
+void BookView::paintBoard(QPainter &p, qreal open)
+{
+    const qreal w = m_rightRect.width(), h = m_rightRect.height();
+    // The closed book sits in the middle and slides to its place as it opens.
+    const qreal dx = m_two ? -w / 2 * (1 - open) : 0;
+    const QRectF page = m_rightRect.translated(dx, 0);
+    const qreal spine = page.left();
+    const qreal over = 8; // the boards are a little larger than the pages
+    // Back board and the block of pages.
+    const QRectF back = page.adjusted(-2, -over, 6, over);
+    for (int i = 5; i >= 1; --i) {
+        p.setPen(Qt::NoPen);
+        p.setBrush(QColor(0, 0, 0, 24));
+        p.drawRoundedRect(back.adjusted(-i * 2.0, -i * 1.2, i * 2.0, i * 3.0), 6 + i, 6 + i);
+    }
+    p.setPen(QPen(m_board.darker(170), 1));
+    p.setBrush(m_board.darker(115));
+    p.drawRoundedRect(back, 5, 5);
+    const QColor edge = m_settings.paper().darker(112);
+    p.setPen(QPen(edge.darker(118), 0.7));
+    for (int i = 6; i >= 1; --i) {
+        p.setBrush(i % 2 ? edge : edge.lighter(104));
+        p.drawRect(page.adjusted(0, 0, i * 0.7 - 1, i * 0.4 - 1));
+    }
+    paintFace(p, page, m_spread.right, faceFor(m_spread, true));
+    QLinearGradient hinge(spine, 0, spine + w * 0.08, 0);
+    hinge.setColorAt(0, QColor(0, 0, 0, 90));
+    hinge.setColorAt(1, QColor(0, 0, 0, 0));
+    p.fillRect(QRectF(spine, page.top(), w * 0.08, h), hinge);
+    // Shadow the turning board casts on the first page.
+    if (open > 0 && open < 1) {
+        QColor shade(0, 0, 0, int(110 * std::sin(open * M_PI)));
+        p.fillRect(page, shade);
+    }
+
+    // The board, turned by open * 180 degrees around the spine.
+    const qreal angle = -180.0 * open;
+    QTransform t;
+    t.translate(spine, page.center().y());
+    t.rotate(angle, Qt::YAxis, 3.2 * w);
+    t.translate(0, -(h / 2 + over));
+    p.save();
+    p.setTransform(t, true);
+    const QRectF board(0, 0, w + 6, h + 2 * over);
+    QPainterPath shape;
+    shape.addRoundedRect(board, 5, 5);
+    if (angle > -90) {
+        // Front: the cover picture, filling the board.
+        p.setClipPath(shape);
+        p.fillRect(board, m_board);
+        if (!m_cover.isNull()) {
+            QSizeF s = m_cover.size();
+            s.scale(board.size(), Qt::KeepAspectRatioByExpanding);
+            const QRectF src((s.width() - board.width()) / 2 * m_cover.width() / s.width(),
+                             (s.height() - board.height()) / 2 * m_cover.height() / s.height(),
+                             board.width() * m_cover.width() / s.width(), board.height() * m_cover.height() / s.height());
+            p.drawImage(board, m_cover, src);
+        }
+        // Groove of the hinge, gloss, and darkening as it turns away.
+        QLinearGradient groove(0, 0, board.width() * 0.07, 0);
+        groove.setColorAt(0, QColor(0, 0, 0, 120));
+        groove.setColorAt(0.45, QColor(0, 0, 0, 40));
+        groove.setColorAt(0.6, QColor(255, 255, 255, 60));
+        groove.setColorAt(1, QColor(255, 255, 255, 0));
+        p.fillRect(QRectF(0, 0, board.width() * 0.07, board.height()), groove);
+        QLinearGradient gloss(board.topLeft(), board.bottomRight());
+        gloss.setColorAt(0, QColor(255, 255, 255, 40));
+        gloss.setColorAt(0.5, QColor(255, 255, 255, 0));
+        p.fillRect(board, gloss);
+        p.fillRect(board, QColor(0, 0, 0, int(150 * open * 2 * 0.9)));
+    } else {
+        // Inside of the cover: board edges around the endpaper.
+        p.setClipPath(shape);
+        p.fillRect(board, m_board.darker(110));
+        paintFace(p, board.adjusted(5, over, -6, -over), PageRef{}, Face::Endpaper);
+        p.fillRect(board, QColor(0, 0, 0, int(120 * (1 - open) * 2)));
+    }
+    p.setClipping(false);
+    p.setPen(QPen(QColor(0, 0, 0, 110), 1));
+    p.setBrush(Qt::NoBrush);
+    p.drawPath(shape);
+    p.restore();
 }
 
 // ---- input ---------------------------------------------------------------------
@@ -784,7 +952,8 @@ void BookView::mouseMoveEvent(QMouseEvent *event)
         return;
     }
     if (!m_dragging) {
-        if ((pos - m_pressPos).manhattanLength() < 8 || m_turning || m_settings.turn != ReaderSettings::Curl)
+        if ((pos - m_pressPos).manhattanLength() < 8 || m_turning || m_settings.turn != ReaderSettings::Curl
+            || m_closed || m_boardTurning)
             return;
         // Which way: grabbing the right page turns forward, the left one back.
         const qreal mid = m_two ? m_rightRect.left() : m_rightRect.center().x();
@@ -836,6 +1005,10 @@ void BookView::mouseReleaseEvent(QMouseEvent *event)
         m_anim.setEasingCurve(QEasingCurve::OutCubic);
         m_anim.setDuration(int(m_settings.turnMs * 0.6));
         m_anim.start();
+        return;
+    }
+    if (m_closed && (pos - m_pressPos).manhattanLength() < 8) {
+        next();
         return;
     }
     // A plain click: follow a link, or turn towards the side clicked.

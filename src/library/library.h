@@ -58,6 +58,9 @@ struct Book {
     QList<Highlight> highlights;
     QColor color;         // main colour of the cover (spines, placeholders)
     bool hasCover = false;
+    // The cover was chosen by the user (picture or drawn binding): the
+    // book's own first page then stays inside as a page.
+    bool customCover = false;
     int pages = 0;        // fixed-layout page count, or chapters for others
     qint64 size = 0;
 

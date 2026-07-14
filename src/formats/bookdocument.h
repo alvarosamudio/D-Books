@@ -73,6 +73,8 @@ public:
     const QList<TocEntry> &toc() const { return m_toc; }
     // Cover picture from the book itself (null when it has none).
     virtual QImage cover() { return {}; }
+    // The first chapter only shows the cover picture (EPUB/MOBI cover pages).
+    bool firstChapterIsCover() const { return m_firstChapterIsCover; }
     // Right-to-left page order (manga).
     bool rightToLeft() const { return m_rtl; }
 
@@ -132,6 +134,7 @@ protected:
     QList<TocEntry> m_toc;
     QStringList m_chapterNames;
     bool m_rtl = false;
+    bool m_firstChapterIsCover = false;
     QMutex m_mutex;
 
 private:

@@ -78,6 +78,7 @@ QJsonObject toJson(const Book &b)
     o[QStringLiteral("highlights")] = highlights;
     o[QStringLiteral("color")] = b.color.isValid() ? b.color.name() : QString();
     o[QStringLiteral("hasCover")] = b.hasCover;
+    o[QStringLiteral("customCover")] = b.customCover;
     o[QStringLiteral("pages")] = b.pages;
     o[QStringLiteral("size")] = double(b.size);
     return o;
@@ -137,6 +138,7 @@ Book fromJson(const QJsonObject &o)
     }
     b.color = QColor(o.value(QStringLiteral("color")).toString());
     b.hasCover = o.value(QStringLiteral("hasCover")).toBool();
+    b.customCover = o.value(QStringLiteral("customCover")).toBool();
     b.pages = o.value(QStringLiteral("pages")).toInt();
     b.size = qint64(o.value(QStringLiteral("size")).toDouble());
     return b;

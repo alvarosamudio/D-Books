@@ -196,7 +196,16 @@ public:
         return m_pageSize.height() > 0 ? m_pageSize.width() / m_pageSize.height() : 0.7;
     }
 
-    PageRef first() const override { return {0, 0}; }
+    PageRef first() const override { return {m_skip == 0 && m_doc->chapterCount() > 1 ? 1 : 0, 0}; }
+
+    void setCoverIsBoard(bool board) override
+    {
+        const int skip = board && m_doc->firstChapterIsCover() ? 0 : -1;
+        if (skip == m_skip)
+            return;
+        m_skip = skip;
+        relayout();
+    }
 
     PageRef last() const override
     {
@@ -256,6 +265,8 @@ public:
         if (parts.size() < 3 || parts.first() != QLatin1String("c"))
             return first();
         const int ch = qBound(0, parts.at(1).toInt(), m_doc->chapterCount() - 1);
+        if (ch == m_skip)
+            return first();
         return {ch, pageOfPosition(ch, parts.at(2).toInt())};
     }
 
@@ -314,6 +325,8 @@ public:
     PageRef tocTarget(const TocEntry &e) override
     {
         const int ch = qBound(0, e.chapter, m_doc->chapterCount() - 1);
+        if (ch == m_skip)
+            return first();
         QTextDocument *d = doc(ch);
         if (!d)
             return {ch, 0};
@@ -493,6 +506,8 @@ private:
         m_cache.clear();
         m_cacheOrder.clear();
         m_counts = QList<int>(m_doc->chapterCount(), -1);
+        if (m_skip >= 0 && m_skip < m_counts.size())
+            m_counts[m_skip] = 0;
         if (m_pageSize.isEmpty())
             return;
         m_paginate.start();
@@ -517,7 +532,8 @@ private:
             const int drop = m_lru.takeFirst();
             m_docs.erase(drop);
         }
-        m_counts[ch] = qMax(1, raw->pageCount());
+        if (ch != m_skip)
+            m_counts[ch] = qMax(1, raw->pageCount());
         return raw;
     }
 
@@ -765,6 +781,7 @@ private:
     QTimer m_paginate;
     QString m_highlight;
     QList<Highlight> m_marks;
+    int m_skip = -1; // cover chapter not shown
     bool m_busy = false;
 };
 
@@ -925,10 +942,16 @@ public:
         return s.height() > 0 ? s.width() / s.height() : 0.7;
     }
 
-    PageRef first() const override { return {0, 0}; }
+    PageRef first() const override { return {0, m_first}; }
     PageRef last() const override { return {0, m_doc->pageCount() - 1}; }
-    PageRef next(PageRef p) override { return p.page + 1 < m_doc->pageCount() ? PageRef{0, p.page + 1} : PageRef{}; }
-    PageRef prev(PageRef p) override { return p.page > 0 ? PageRef{0, p.page - 1} : PageRef{}; }
+    PageRef next(PageRef p) override { return p.page + 1 < m_doc->pageCount() ? PageRef{0, qMax(m_first, p.page + 1)} : PageRef{}; }
+    PageRef prev(PageRef p) override { return p.page > m_first ? PageRef{0, p.page - 1} : PageRef{}; }
+
+    void setCoverIsBoard(bool board) override
+    {
+        m_first = board && m_doc->pageCount() > 1 ? 1 : 0;
+        Q_EMIT layoutChanged();
+    }
 
     QImage image(PageRef ref, const QSize &px) override
     {
@@ -965,18 +988,18 @@ public:
     {
         if (!position.startsWith(QLatin1String("p:")))
             return first();
-        return {0, qBound(0, position.mid(2).toInt(), m_doc->pageCount() - 1)};
+        return {0, qBound(m_first, position.mid(2).toInt(), m_doc->pageCount() - 1)};
     }
 
     double progress(PageRef ref) override
     {
-        const int n = m_doc->pageCount();
-        return n > 1 ? double(ref.page) / (n - 1) : 0;
+        const int n = m_doc->pageCount() - m_first;
+        return n > 1 ? double(ref.page - m_first) / (n - 1) : 0;
     }
 
     PageRef atProgress(double f) override
     {
-        return {0, qBound(0, qRound(f * (m_doc->pageCount() - 1)), m_doc->pageCount() - 1)};
+        return {0, qBound(m_first, m_first + qRound(f * (m_doc->pageCount() - 1 - m_first)), m_doc->pageCount() - 1)};
     }
 
     int pageNumber(PageRef ref) override { return ref.page + 1; }
@@ -984,7 +1007,7 @@ public:
 
     PageRef tocTarget(const TocEntry &e) override
     {
-        return {0, qBound(0, e.page, m_doc->pageCount() - 1)};
+        return {0, qBound(m_first, e.page, m_doc->pageCount() - 1)};
     }
 
     QList<SearchHit> search(const QString &text) override
@@ -1066,6 +1089,7 @@ private:
     qreal m_dpr = 1;
     bool m_invert = false;
     int m_generation = 0;
+    int m_first = 0; // 1 when page 0 is the hard cover
     QHash<int, QImage> m_cache;
     QHash<int, QSize> m_requested;
     QList<int> m_order;

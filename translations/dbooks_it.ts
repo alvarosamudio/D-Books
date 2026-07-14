@@ -108,6 +108,18 @@
         <source>Pictures (*.png *.jpg *.jpeg *.webp *.bmp *.gif)</source>
         <translation>Immagini (*.png *.jpg *.jpeg *.webp *.bmp *.gif)</translation>
     </message>
+    <message>
+        <source>Original cover</source>
+        <translation>Copertina originale</translation>
+    </message>
+    <message>
+        <source>Use the book's own cover again as its hard cover</source>
+        <translation>Usa di nuovo la copertina del libro come copertina rigida</translation>
+    </message>
+    <message>
+        <source>A cover chosen here becomes the hard cover of the book; its own cover stays inside as the first page.</source>
+        <translation>La copertina scelta qui diventa la copertina rigida del libro; quella originale resta dentro come prima pagina.</translation>
+    </message>
 </context>
 <context>
     <name>DBooks::Formats::ChmBook</name>
@@ -594,14 +606,6 @@
         <translation>Due pagine</translation>
     </message>
     <message>
-        <source>Cover alone</source>
-        <translation>Copertina da sola</translation>
-    </message>
-    <message>
-        <source>Show the first page of PDF and comic books on its own, like a printed book</source>
-        <translation>Mostra da sola la prima pagina di PDF e fumetti, come in un libro stampato</translation>
-    </message>
-    <message>
         <source>Page turn</source>
         <translation>Sfoglio</translation>
     </message>
@@ -884,6 +888,10 @@
     <message>
         <source>Back to the default text size</source>
         <translation>Torna alla dimensione predefinita del testo</translation>
+    </message>
+    <message>
+        <source>Cover</source>
+        <translation>Copertina</translation>
     </message>
 </context>
 <context>

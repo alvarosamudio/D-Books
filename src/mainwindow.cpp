@@ -596,14 +596,6 @@ void MainWindow::buildReaderRibbon()
         });
         pages->addSmall(a, i, 0, true);
     }
-    QAction *coverAlone = action(QStringLiteral("pages"), tr("Cover alone"), tr("Show the first page of PDF and comic books on its own, like a printed book"));
-    coverAlone->setCheckable(true);
-    coverAlone->setChecked(m_settings.coverAlone);
-    connect(coverAlone, &QAction::toggled, this, [this](bool on) {
-        m_settings.coverAlone = on;
-        applyReaderSettings();
-    });
-    m_fixedActions << coverAlone;
 
     RibbonGroup *turnGroup = view->addGroup(tr("Page turn"));
     auto *turns = new QActionGroup(this);
@@ -678,8 +670,7 @@ void MainWindow::buildReaderRibbon()
     zoom->addSmall(fit, 0, 0, true);
     zoom->addSmall(zin, 1, 0, true);
     zoom->addSmall(zout, 2, 0, true);
-    zoom->addSmall(coverAlone, 0, 1, true);
-    zoom->addSmall(invert, 1, 1, true);
+    zoom->addSmall(invert, 0, 1, true);
     m_fixedActions << fit << zin << zout;
 
     RibbonGroup *window = view->addGroup(tr("Window"));
@@ -1141,6 +1132,8 @@ void MainWindow::openBook(const QString &id, bool animate)
     m_doc = doc;
     m_bookId = id;
     m_provider = PageProvider::create(doc, this);
+    // The book's own cover is its hard cover, unless the reader chose another one.
+    m_provider->setCoverIsBoard(!book.customCover);
     const bool fixed = m_provider->isFixed();
     for (QAction *a : std::as_const(m_textActions))
         a->setEnabled(!fixed);
@@ -1157,7 +1150,10 @@ void MainWindow::openBook(const QString &id, bool animate)
     m_readRibbon->setCurrentPage(qEnvironmentVariableIntValue("DBOOKS_RIBBON_TAB"));
     QColor board = book.color.isValid() ? book.color : Covers::colorFor(book.title);
     board = QColor::fromHslF(board.hslHueF(), qMin(0.55f, board.hslSaturationF()), qMin(0.32f, board.lightnessF()));
-    m_view->setProvider(m_provider, board, book.position);
+    // A book never read opens closed, showing its cover.
+    const bool closed = book.position.isEmpty();
+    const QImage coverImage = Covers::forBook(book, int(900 * devicePixelRatioF()));
+    m_view->setProvider(m_provider, board, book.position, coverImage, closed);
     m_view->setFocus();
 
     Book opened = book;
@@ -1167,9 +1163,10 @@ void MainWindow::openBook(const QString &id, bool animate)
 
     if (animate && !shelfRect.isEmpty()) {
         const QRect from(m_pages->mapFromGlobal(shelfRect.topLeft()) - QPoint(0, libTop), shelfRect.size());
-        const QRectF page = m_view->pageRect().translated(m_view->mapTo(m_pages, QPoint(0, 0)) - QPoint(0, libTop));
+        const QRectF target = closed ? m_view->coverRect() : m_view->pageRect();
+        const QRectF page = target.translated(m_view->mapTo(m_pages, QPoint(0, 0)) - QPoint(0, libTop));
         const QPixmap cover = m_shelf->coverPixmap(id, int(page.height()));
-        auto *anim = new OpenAnimation(m_pages, before, cover, from, page, m_settings.paper(), board, true);
+        auto *anim = new OpenAnimation(m_pages, before, cover, from, page, m_settings.paper(), board, true, !closed);
         anim->setGeometry(libArea);
         connect(anim, &OpenAnimation::finished, anim, &QObject::deleteLater);
         anim->start();
@@ -1187,7 +1184,8 @@ void MainWindow::closeBook(bool animate)
     const int readTop = m_readRibbon->geometry().bottom() + 1;
     const QRect readArea(0, readTop, m_pages->width(), m_pages->height() - readTop);
     const QPixmap before = animate ? m_pages->grab(readArea) : QPixmap();
-    const QRectF page = m_view->pageRect().translated(m_view->mapTo(m_pages, QPoint(0, 0)) - QPoint(0, readTop));
+    const bool wasClosed = m_view->isClosed();
+    const QRectF page = (wasClosed ? m_view->coverRect() : m_view->pageRect()).translated(m_view->mapTo(m_pages, QPoint(0, 0)) - QPoint(0, readTop));
     const QColor paper = m_settings.paper();
     m_view->setProvider(nullptr, QColor(), QString());
     delete m_provider;
@@ -1205,7 +1203,7 @@ void MainWindow::closeBook(bool animate)
         const QPixmap cover = m_shelf->coverPixmap(id, int(page.height()));
         const Book *b = Library::instance()->find(id);
         QColor board = b && b->color.isValid() ? b->color.darker(170) : QColor(80, 30, 20);
-        auto *anim = new OpenAnimation(m_pages, before, cover, to, page, paper, board, false);
+        auto *anim = new OpenAnimation(m_pages, before, cover, to, page, paper, board, false, !wasClosed);
         anim->setGeometry(readArea);
         connect(anim, &OpenAnimation::finished, anim, &QObject::deleteLater);
         anim->start(650);
@@ -1227,8 +1225,10 @@ void MainWindow::onPageChanged()
     } else {
         text = tr("Counting pages…");
     }
+    if (m_view->isClosed())
+        text = tr("Cover");
     m_pageLabel->setText(QStringLiteral("%1 · %2%").arg(text).arg(qRound(progress * 100)));
-    const QString chapter = m_provider->chapterTitle(cur);
+    const QString chapter = m_view->isClosed() ? QString() : m_provider->chapterTitle(cur);
     m_chapterLabel->setText(chapter);
     m_panel->setCurrentChapterTitle(chapter);
     if (!m_slider->isSliderDown())

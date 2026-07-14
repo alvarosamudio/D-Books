@@ -22,7 +22,9 @@ class BookView : public QWidget
 public:
     explicit BookView(QWidget *parent = nullptr);
 
-    void setProvider(PageProvider *provider, const QColor &boardColor, const QString &position);
+    // cover: picture on the front board; closed: show the book closed first.
+    void setProvider(PageProvider *provider, const QColor &boardColor, const QString &position,
+                     const QImage &cover = QImage(), bool closed = false);
     PageProvider *provider() const { return m_provider; }
     void setSettings(const ReaderSettings &settings);
 
@@ -30,7 +32,8 @@ public:
     PageRef current() const;
     // Last page shown (right page of the spread when there is one).
     PageRef lastShown() const { return m_spread.right.isValid() ? m_spread.right : m_spread.left; }
-    QString currentPosition() const { return m_position; }
+    // Empty while the book is closed (it opens closed again next time).
+    QString currentPosition() const { return m_closed ? QString() : m_position; }
     void goTo(PageRef page);
     void goToPosition(const QString &position);
     bool canGoBack() const { return !m_back.isEmpty(); }
@@ -40,6 +43,9 @@ public:
     bool isTwoPages() const { return m_two; }
     // Where the (right) page is drawn, in widget coordinates.
     QRectF pageRect() const { return m_rightRect; }
+    // The front cover of the closed book, in widget coordinates.
+    QRectF coverRect() const;
+    bool isClosed() const { return m_closed; }
 
     // Fixed-layout zoom (1 = whole page).
     double zoom() const { return m_zoom; }
@@ -103,12 +109,21 @@ private:
     void paintSpread(QPainter &p, const Spread &s, qreal dx);
     void paintGutter(QPainter &p, qreal dx);
     void paintCurl(QPainter &p, const QPointF &corner);
+    // The closed book (open = 0) or its front board turning on the spine.
+    void paintBoard(QPainter &p, qreal open);
+    void startBoard(bool opening);
     QImage pageImage(PageRef ref, const QRectF &rect);
     // Point as fractions of the page shown in rect (fixed pages keep their proportions).
     QPointF pageFraction(const QRectF &rect, PageRef ref, const QPointF &pos) const;
     Face faceFor(const Spread &s, bool right) const;
 
     QPointer<PageProvider> m_provider;
+    QImage m_cover;
+    bool m_closed = false;
+    bool m_boardTurning = false;
+    bool m_boardOpening = true;
+    qreal m_boardT = 0; // 0 = closed, 1 = open
+    QVariantAnimation m_boardAnim;
     ReaderSettings m_settings;
     QColor m_board;
     Spread m_spread;

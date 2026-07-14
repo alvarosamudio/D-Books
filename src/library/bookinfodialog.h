@@ -28,6 +28,7 @@ private:
     Book m_book;
     QImage m_newCover;
     bool m_coverChanged = false;
+    bool m_restoreOriginal = false;
     QLabel *m_cover;
     QLineEdit *m_title;
     QLineEdit *m_authors;

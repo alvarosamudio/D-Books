@@ -8,7 +8,7 @@
 namespace DBooks {
 
 OpenAnimation::OpenAnimation(QWidget *parent, const QPixmap &background, const QPixmap &cover, const QRectF &from,
-                             const QRectF &to, const QColor &paper, const QColor &board, bool opening)
+                             const QRectF &to, const QColor &paper, const QColor &board, bool opening, bool swing)
     : QWidget(parent)
     , m_background(background)
     , m_cover(cover)
@@ -17,6 +17,7 @@ OpenAnimation::OpenAnimation(QWidget *parent, const QPixmap &background, const Q
     , m_paper(paper)
     , m_board(board)
     , m_opening(opening)
+    , m_swing(swing)
 {
     setAttribute(Qt::WA_TransparentForMouseEvents);
     setGeometry(parent->rect());
@@ -55,8 +56,9 @@ void OpenAnimation::paintEvent(QPaintEvent *)
     p.fillRect(rect(), QColor(0, 0, 0, int(150 * qMin<qreal>(1, m_t * 1.4))));
     p.setOpacity(1 - smooth(0.85, 1.0, m_t));
     // First half: fly and grow; second half: the cover swings open.
-    const qreal fly = qMin<qreal>(1, m_t / 0.55);
-    const qreal swing = qBound<qreal>(0, (m_t - 0.45) / 0.55, 1);
+    // A closed book only flies; an open one also swings its cover open.
+    const qreal fly = m_swing ? qMin<qreal>(1, m_t / 0.55) : m_t;
+    const qreal swing = m_swing ? qBound<qreal>(0, (m_t - 0.45) / 0.55, 1) : 0;
     const qreal e = fly * fly * (3 - 2 * fly);
     const QRectF r(m_from.left() + (m_to.left() - m_from.left()) * e, m_from.top() + (m_to.top() - m_from.top()) * e,
                    m_from.width() + (m_to.width() - m_from.width()) * e, m_from.height() + (m_to.height() - m_from.height()) * e);

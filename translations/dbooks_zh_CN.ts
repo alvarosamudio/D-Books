@@ -108,6 +108,18 @@
         <source>Pictures (*.png *.jpg *.jpeg *.webp *.bmp *.gif)</source>
         <translation>图片 (*.png *.jpg *.jpeg *.webp *.bmp *.gif)</translation>
     </message>
+    <message>
+        <source>Original cover</source>
+        <translation>原始封面</translation>
+    </message>
+    <message>
+        <source>Use the book's own cover again as its hard cover</source>
+        <translation>重新使用图书自带的封面作为封皮</translation>
+    </message>
+    <message>
+        <source>A cover chosen here becomes the hard cover of the book; its own cover stays inside as the first page.</source>
+        <translation>此处选择的封面将成为图书的封皮；原封面会作为第一页保留在书内。</translation>
+    </message>
 </context>
 <context>
     <name>DBooks::Formats::ChmBook</name>
@@ -594,14 +606,6 @@
         <translation>双页</translation>
     </message>
     <message>
-        <source>Cover alone</source>
-        <translation>封面单独显示</translation>
-    </message>
-    <message>
-        <source>Show the first page of PDF and comic books on its own, like a printed book</source>
-        <translation>像纸质书一样单独显示 PDF 和漫画的第一页</translation>
-    </message>
-    <message>
         <source>Page turn</source>
         <translation>翻页效果</translation>
     </message>
@@ -884,6 +888,10 @@
     <message>
         <source>Back to the default text size</source>
         <translation>恢复默认文字大小</translation>
+    </message>
+    <message>
+        <source>Cover</source>
+        <translation>封面</translation>
     </message>
 </context>
 <context>

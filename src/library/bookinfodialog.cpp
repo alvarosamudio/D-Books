@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "bookinfodialog.h"
 #include "application.h"
+#include "bookdocument.h"
 #include "covers.h"
 
 #include <QDesktopServices>
@@ -38,8 +39,19 @@ BookInfoDialog::BookInfoDialog(const Book &book, QWidget *parent)
     coverColumn->addWidget(m_cover);
     auto *change = new QPushButton(tr("Change cover…"), content);
     auto *reset = new QPushButton(tr("Use drawn cover"), content);
+    auto *original = new QPushButton(tr("Original cover"), content);
+    original->setToolTip(tr("Use the book's own cover again as its hard cover"));
+    original->setEnabled(book.customCover);
     coverColumn->addWidget(change);
     coverColumn->addWidget(reset);
+    coverColumn->addWidget(original);
+    auto *coverNote = new QLabel(tr("A cover chosen here becomes the hard cover of the book; its own cover stays inside as the first page."), content);
+    coverNote->setWordWrap(true);
+    coverNote->setMaximumWidth(150);
+    QFont small = coverNote->font();
+    small.setPointSizeF(small.pointSizeF() * 0.85);
+    coverNote->setFont(small);
+    coverColumn->addWidget(coverNote);
     auto *where = new QPushButton(tr("Show file"), content);
     coverColumn->addWidget(where);
     coverColumn->addStretch(1);
@@ -105,11 +117,22 @@ BookInfoDialog::BookInfoDialog(const Book &book, QWidget *parent)
             return;
         m_newCover = img;
         m_coverChanged = true;
+        m_restoreOriginal = false;
         showCover();
     });
     connect(reset, &QPushButton::clicked, this, [this] {
         m_newCover = QImage();
         m_coverChanged = true;
+        m_restoreOriginal = false;
+        showCover();
+    });
+    connect(original, &QPushButton::clicked, this, [this] {
+        // The cover of the file itself.
+        QString error;
+        auto doc = BookDocument::open(m_book.path, &error);
+        m_newCover = doc ? doc->cover() : QImage();
+        m_coverChanged = true;
+        m_restoreOriginal = true;
         showCover();
     });
     connect(where, &QPushButton::clicked, this, [this] {
@@ -161,6 +184,8 @@ void BookInfoDialog::apply()
             b.collections << m_collections->item(i)->text();
     if (!b.hasCover && !m_coverChanged)
         b.color = Covers::colorFor(b.title + b.authorText());
+    if (m_coverChanged)
+        b.customCover = !m_restoreOriginal;
     Library::instance()->update(b);
     if (m_coverChanged)
         Library::instance()->setCover(b.id, m_newCover);

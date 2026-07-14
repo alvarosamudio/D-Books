@@ -17,7 +17,7 @@ public:
     // from: where the cover is (in parent coordinates); to: the right page area.
     // background: picture of the view being left, faded out as the book opens.
     OpenAnimation(QWidget *parent, const QPixmap &background, const QPixmap &cover, const QRectF &from, const QRectF &to,
-                  const QColor &paper, const QColor &board, bool opening);
+                  const QColor &paper, const QColor &board, bool opening, bool swing = true);
     void start(int ms = 750);
 
 Q_SIGNALS:
@@ -32,6 +32,7 @@ private:
     QRectF m_from, m_to;
     QColor m_paper, m_board;
     bool m_opening;
+    bool m_swing;
     qreal m_t = 0;
     QVariantAnimation m_anim;
 };

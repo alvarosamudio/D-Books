@@ -89,7 +89,6 @@ ReaderSettings ReaderSettings::load()
     r.justify = s.value(QStringLiteral("justify"), r.justify).toBool();
     r.publisherStyles = s.value(QStringLiteral("publisherStyles"), r.publisherStyles).toBool();
     r.invertFixedAtNight = s.value(QStringLiteral("invertFixedAtNight"), r.invertFixedAtNight).toBool();
-    r.coverAlone = s.value(QStringLiteral("coverAlone"), r.coverAlone).toBool();
     return r;
 }
 
@@ -108,7 +107,6 @@ void ReaderSettings::save() const
     s.setValue(QStringLiteral("justify"), justify);
     s.setValue(QStringLiteral("publisherStyles"), publisherStyles);
     s.setValue(QStringLiteral("invertFixedAtNight"), invertFixedAtNight);
-    s.setValue(QStringLiteral("coverAlone"), coverAlone);
 }
 
 } // namespace DBooks

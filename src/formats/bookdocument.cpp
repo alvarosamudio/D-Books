@@ -60,6 +60,16 @@ std::unique_ptr<BookDocument> BookDocument::open(const QString &path, QString *e
         auto doc = f.open(path, &why);
         if (!doc && error)
             *error = why.isEmpty() ? tr("The file could not be read.") : why;
+        // A first chapter holding just a picture and a few words is the cover page.
+        if (doc && doc->layout() == Layout::Reflowable && doc->chapterCount() > 1) {
+            const QString html = doc->chapterHtml(0);
+            static const QRegularExpression body(QStringLiteral("<body[^>]*>(.*)</body>"),
+                                                 QRegularExpression::CaseInsensitiveOption | QRegularExpression::DotMatchesEverythingOption);
+            const auto m = body.match(html);
+            const QString text = Formats::plainText(m.hasMatch() ? m.captured(1) : html);
+            static const QRegularExpression picture(QStringLiteral("<(img|image|svg)\\b"), QRegularExpression::CaseInsensitiveOption);
+            doc->m_firstChapterIsCover = text.size() < 120 && picture.match(html).hasMatch();
+        }
         if (doc && doc->m_meta.title.trimmed().isEmpty())
             doc->m_meta.title = QFileInfo(path).completeBaseName().replace(QLatin1Char('_'), QLatin1Char(' '));
         return doc;

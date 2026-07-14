@@ -245,6 +245,10 @@ T = [
 ('Go again to the place you came back from', 'Vuelve al lugar del que regresaste', '再次前往刚才返回前的位置', 'Vai de novo ao sítio de onde voltou', 'Torna al punto da cui eri tornato', 'Retourne à l’endroit d’où vous êtes revenu'),
 ('Default size', 'Tamaño predeterminado', '默认大小', 'Tamanho predefinido', 'Dimensione predefinita', 'Taille par défaut'),
 ('Back to the default text size', 'Vuelve al tamaño de texto predeterminado', '恢复默认文字大小', 'Volta ao tamanho de texto predefinido', 'Torna alla dimensione predefinita del testo', 'Revient à la taille de texte par défaut'),
+('Cover', 'Tapa', '封面', 'Capa', 'Copertina', 'Couverture'),
+('Original cover', 'Portada original', '原始封面', 'Capa original', 'Copertina originale', 'Couverture d’origine'),
+("Use the book's own cover again as its hard cover", 'Vuelve a usar la portada del propio libro como tapa', '重新使用图书自带的封面作为封皮', 'Volta a usar a capa do próprio livro como capa dura', 'Usa di nuovo la copertina del libro come copertina rigida', 'Réutilise la couverture du livre comme couverture rigide'),
+('A cover chosen here becomes the hard cover of the book; its own cover stays inside as the first page.', 'La portada elegida aquí será la tapa del libro; su portada original queda dentro como primera página.', '此处选择的封面将成为图书的封皮；原封面会作为第一页保留在书内。', 'A capa escolhida aqui passa a ser a capa dura do livro; a capa original fica dentro como primeira página.', 'La copertina scelta qui diventa la copertina rigida del libro; quella originale resta dentro come prima pagina.', 'La couverture choisie ici devient la couverture rigide du livre ; celle d’origine reste à l’intérieur comme première page.'),
 ]
 
 def main():

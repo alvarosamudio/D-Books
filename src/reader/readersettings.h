@@ -24,7 +24,6 @@ struct ReaderSettings {
     bool justify = true;
     bool publisherStyles = false;
     bool invertFixedAtNight = false;
-    bool coverAlone = true; // fixed layout: first page alone on the right
 
     QColor paper() const;
     QColor ink() const;
