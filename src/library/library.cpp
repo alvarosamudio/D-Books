@@ -63,6 +63,19 @@ QJsonObject toJson(const Book &b)
         marks << mo;
     }
     o[QStringLiteral("bookmarks")] = marks;
+    QJsonArray highlights;
+    for (const Highlight &h : b.highlights) {
+        QJsonObject ho;
+        ho[QStringLiteral("chapter")] = h.chapter;
+        ho[QStringLiteral("from")] = h.from;
+        ho[QStringLiteral("to")] = h.to;
+        ho[QStringLiteral("color")] = h.color;
+        ho[QStringLiteral("note")] = h.note;
+        ho[QStringLiteral("text")] = h.text;
+        ho[QStringLiteral("created")] = h.created.toString(Qt::ISODate);
+        highlights << ho;
+    }
+    o[QStringLiteral("highlights")] = highlights;
     o[QStringLiteral("color")] = b.color.isValid() ? b.color.name() : QString();
     o[QStringLiteral("hasCover")] = b.hasCover;
     o[QStringLiteral("pages")] = b.pages;
@@ -109,6 +122,18 @@ Book fromJson(const QJsonObject &o)
         m.progress = mo.value(QStringLiteral("progress")).toDouble();
         m.created = QDateTime::fromString(mo.value(QStringLiteral("created")).toString(), Qt::ISODate);
         b.bookmarks << m;
+    }
+    for (const QJsonValue &v : o.value(QStringLiteral("highlights")).toArray()) {
+        const QJsonObject ho = v.toObject();
+        Highlight h;
+        h.chapter = ho.value(QStringLiteral("chapter")).toInt();
+        h.from = ho.value(QStringLiteral("from")).toInt();
+        h.to = ho.value(QStringLiteral("to")).toInt();
+        h.color = ho.value(QStringLiteral("color")).toString();
+        h.note = ho.value(QStringLiteral("note")).toString();
+        h.text = ho.value(QStringLiteral("text")).toString();
+        h.created = QDateTime::fromString(ho.value(QStringLiteral("created")).toString(), Qt::ISODate);
+        b.highlights << h;
     }
     b.color = QColor(o.value(QStringLiteral("color")).toString());
     b.hasCover = o.value(QStringLiteral("hasCover")).toBool();

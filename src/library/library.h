@@ -22,6 +22,17 @@ struct Bookmark {
     QDateTime created;
 };
 
+// Marked text in a reflowable book: character range of one chapter.
+struct Highlight {
+    int chapter = 0;
+    int from = 0;
+    int to = 0;
+    QString color; // "yellow", "green", "blue" or "pink"
+    QString note;
+    QString text;
+    QDateTime created;
+};
+
 struct Book {
     QString id;
     QString path;
@@ -44,6 +55,7 @@ struct Book {
     bool favorite = false;
     QStringList collections;
     QList<Bookmark> bookmarks;
+    QList<Highlight> highlights;
     QColor color;         // main colour of the cover (spines, placeholders)
     bool hasCover = false;
     int pages = 0;        // fixed-layout page count, or chapters for others

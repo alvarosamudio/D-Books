@@ -35,6 +35,17 @@ QString PageProvider::chapterTitle(PageRef page) const
     return title;
 }
 
+QColor PageProvider::highlightColor(const QString &name)
+{
+    if (name == QLatin1String("green"))
+        return QColor(120, 210, 110);
+    if (name == QLatin1String("blue"))
+        return QColor(110, 170, 240);
+    if (name == QLatin1String("pink"))
+        return QColor(240, 130, 180);
+    return QColor(255, 214, 60);
+}
+
 QString PageProvider::linkAt(PageRef, const QPointF &)
 {
     return {};
@@ -398,6 +409,70 @@ public:
         return s;
     }
 
+    int hitPosition(PageRef ref, const QPointF &f) override
+    {
+        QTextDocument *d = doc(ref.chapter);
+        if (!d)
+            return -1;
+        const QRectF content = contentRect();
+        const qreal ch = contentHeight();
+        QPointF p(f.x() * m_pageSize.width() - content.left(), f.y() * m_pageSize.height() - content.top());
+        p.setX(qBound<qreal>(0, p.x(), content.width()));
+        p.setY(qBound<qreal>(0, p.y(), ch - 1) + ref.page * ch);
+        return d->documentLayout()->hitTest(p, Qt::FuzzyHit);
+    }
+
+    QList<QRectF> rangeRects(PageRef ref, int from, int to) override
+    {
+        QList<QRectF> out;
+        QTextDocument *d = doc(ref.chapter);
+        if (!d || from >= to)
+            return out;
+        const QRectF content = contentRect();
+        const qreal ch = contentHeight();
+        const qreal top = ref.page * ch, bottom = top + ch;
+        for (QTextBlock b = d->findBlock(from); b.isValid() && b.position() <= to; b = b.next()) {
+            const QTextLayout *l = b.layout();
+            const QRectF br = d->documentLayout()->blockBoundingRect(b);
+            if (!l || br.top() > bottom)
+                break;
+            for (int i = 0; i < l->lineCount(); ++i) {
+                const QTextLine line = l->lineAt(i);
+                const int ls = b.position() + line.textStart();
+                const int le = ls + line.textLength();
+                if (le < from || ls > to)
+                    continue;
+                const qreal y = br.top() + line.y();
+                if (y + line.height() <= top || y >= bottom)
+                    continue;
+                const qreal x1 = line.cursorToX(qMax(from, ls) - b.position());
+                const qreal x2 = line.cursorToX(qMin(to, le) - b.position());
+                const QRectF r(br.left() + qMin(x1, x2) + content.left(), y - top + content.top(), qAbs(x2 - x1), line.height());
+                out << QRectF(r.x() / m_pageSize.width(), r.y() / m_pageSize.height(), r.width() / m_pageSize.width(), r.height() / m_pageSize.height());
+            }
+        }
+        return out;
+    }
+
+    QString textRange(int chapter, int from, int to) override
+    {
+        QTextDocument *d = doc(chapter);
+        if (!d)
+            return {};
+        QTextCursor c(d);
+        c.setPosition(qBound(0, from, d->characterCount() - 1));
+        c.setPosition(qBound(0, to, d->characterCount() - 1), QTextCursor::KeepAnchor);
+        return c.selectedText().replace(QChar::ParagraphSeparator, QLatin1Char('\n')).replace(QChar::LineSeparator, QLatin1Char('\n'));
+    }
+
+    void setHighlights(const QList<Highlight> &highlights) override
+    {
+        m_marks = highlights;
+        m_cache.clear();
+        m_cacheOrder.clear();
+        Q_EMIT pageReady();
+    }
+
     void setBusy(bool busy) override { m_busy = busy; }
 
 private:
@@ -637,6 +712,21 @@ private:
                 ctx.selections << sel;
             }
         }
+        // Passages the reader marked.
+        for (const Highlight &h : std::as_const(m_marks)) {
+            if (h.chapter != ref.chapter)
+                continue;
+            QAbstractTextDocumentLayout::Selection sel;
+            sel.cursor = QTextCursor(d);
+            sel.cursor.setPosition(qBound(0, h.from, d->characterCount() - 1));
+            sel.cursor.setPosition(qBound(0, h.to, d->characterCount() - 1), QTextCursor::KeepAnchor);
+            QColor c = highlightColor(h.color);
+            c.setAlpha(m_settings.theme == ReaderSettings::Night ? 90 : 120);
+            sel.format.setBackground(c);
+            if (!h.note.isEmpty())
+                sel.format.setUnderlineStyle(QTextCharFormat::DotLine);
+            ctx.selections << sel;
+        }
         p.save();
         p.translate(content.left(), content.top() - ref.page * ch);
         p.setClipRect(ctx.clip);
@@ -674,6 +764,7 @@ private:
     QStringList m_cacheOrder;
     QTimer m_paginate;
     QString m_highlight;
+    QList<Highlight> m_marks;
     bool m_busy = false;
 };
 

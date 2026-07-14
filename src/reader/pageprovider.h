@@ -6,6 +6,7 @@
 #pragma once
 
 #include "bookdocument.h"
+#include "library.h"
 #include "readersettings.h"
 
 #include <QHash>
@@ -71,6 +72,33 @@ public:
     virtual void setHighlight(const QString &text) = 0;
     // A few words from the page, to name a bookmark.
     virtual QString snippet(PageRef page) = 0;
+    // ---- text selection (reflowable books) -----------------------------------
+    // Character position of the chapter under a point of the page, or -1.
+    virtual int hitPosition(PageRef page, const QPointF &fraction)
+    {
+        Q_UNUSED(page)
+        Q_UNUSED(fraction)
+        return -1;
+    }
+    // Areas covered by a character range on a page, as fractions of the page.
+    virtual QList<QRectF> rangeRects(PageRef page, int from, int to)
+    {
+        Q_UNUSED(page)
+        Q_UNUSED(from)
+        Q_UNUSED(to)
+        return {};
+    }
+    virtual QString textRange(int chapter, int from, int to)
+    {
+        Q_UNUSED(chapter)
+        Q_UNUSED(from)
+        Q_UNUSED(to)
+        return {};
+    }
+    // Marked passages drawn on the pages.
+    virtual void setHighlights(const QList<Highlight> &highlights) { Q_UNUSED(highlights) }
+    static QColor highlightColor(const QString &name);
+
     // Pauses background work (during animations).
     virtual void setBusy(bool busy) { Q_UNUSED(busy) }
 
