@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "bookview.h"
 
+#include <QDebug>
 #include <QDesktopServices>
 #include <QKeyEvent>
 #include <QLinearGradient>
@@ -124,6 +125,24 @@ void BookView::setProvider(PageProvider *provider, const QColor &boardColor, con
     provider->setSettings(m_settings);
     computeGeometry();
     applyPageSize();
+    // Developer aid: DBOOKS_SELECT=x1,y1,x2,y2 (fractions of the right page)
+    // drags the mouse over the text a moment after opening.
+    const QStringList sel = qEnvironmentVariable("DBOOKS_SELECT").split(QLatin1Char(','));
+    if (sel.size() == 4) {
+        QTimer::singleShot(1200, this, [this, sel] {
+            const QPointF a(m_rightRect.left() + sel[0].toDouble() * m_rightRect.width(), m_rightRect.top() + sel[1].toDouble() * m_rightRect.height());
+            const QPointF b(m_rightRect.left() + sel[2].toDouble() * m_rightRect.width(), m_rightRect.top() + sel[3].toDouble() * m_rightRect.height());
+            QMouseEvent press(QEvent::MouseButtonPress, a, mapToGlobal(a), Qt::LeftButton, Qt::LeftButton, Qt::NoModifier);
+            mousePressEvent(&press);
+            for (int i = 1; i <= 5; ++i) {
+                const QPointF p = a + (b - a) * (i / 5.0);
+                QMouseEvent move(QEvent::MouseMove, p, mapToGlobal(p), Qt::NoButton, Qt::LeftButton, Qt::NoModifier);
+                mouseMoveEvent(&move);
+            }
+            QMouseEvent release(QEvent::MouseButtonRelease, b, mapToGlobal(b), Qt::LeftButton, Qt::NoButton, Qt::NoModifier);
+            mouseReleaseEvent(&release);
+        });
+    }
     m_spread = spreadAt(provider->fromPosition(position));
     update();
     Q_EMIT currentChanged();
@@ -1085,8 +1104,9 @@ void BookView::mouseReleaseEvent(QMouseEvent *event)
     if (m_selecting) {
         m_selecting = false;
         unsetCursor();
-        if (hasSelection())
+        if (hasSelection()) {
             Q_EMIT selectionFinished(mapToGlobal(pos.toPoint()) + QPoint(0, 12));
+        }
         else
             clearSelection();
         return;

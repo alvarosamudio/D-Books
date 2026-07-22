@@ -432,7 +432,30 @@ public:
         QPointF p(f.x() * m_pageSize.width() - content.left(), f.y() * m_pageSize.height() - content.top());
         p.setX(qBound<qreal>(0, p.x(), content.width()));
         p.setY(qBound<qreal>(0, p.y(), ch - 1) + ref.page * ch);
-        return d->documentLayout()->hitTest(p, Qt::FuzzyHit);
+        // The nearest line (points often fall in the leading between lines),
+        // then the character under x in that line.
+        const int approx = d->documentLayout()->hitTest(p, Qt::FuzzyHit);
+        QTextBlock b = d->findBlock(qMax(0, approx));
+        for (int i = 0; i < 2 && b.previous().isValid(); ++i)
+            b = b.previous();
+        int best = approx;
+        qreal bestDist = 1e9;
+        for (int n = 0; b.isValid() && n < 5; b = b.next(), ++n) {
+            const QTextLayout *l = b.layout();
+            if (!l)
+                continue;
+            const QRectF br = d->documentLayout()->blockBoundingRect(b);
+            for (int i = 0; i < l->lineCount(); ++i) {
+                const QTextLine line = l->lineAt(i);
+                const qreal top = br.top() + line.y(), bottom = top + line.height();
+                const qreal dist = p.y() < top ? top - p.y() : p.y() > bottom ? p.y() - bottom : 0;
+                if (dist < bestDist) {
+                    bestDist = dist;
+                    best = b.position() + line.xToCursor(p.x() - br.left());
+                }
+            }
+        }
+        return best;
     }
 
     QList<QRectF> rangeRects(PageRef ref, int from, int to) override
