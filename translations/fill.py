@@ -249,6 +249,23 @@ T = [
 ('Original cover', 'Portada original', '原始封面', 'Capa original', 'Copertina originale', 'Couverture d’origine'),
 ("Use the book's own cover again as its hard cover", 'Vuelve a usar la portada del propio libro como tapa', '重新使用图书自带的封面作为封皮', 'Volta a usar a capa do próprio livro como capa dura', 'Usa di nuovo la copertina del libro come copertina rigida', 'Réutilise la couverture du livre comme couverture rigide'),
 ('A cover chosen here becomes the hard cover of the book; its own cover stays inside as the first page.', 'La portada elegida aquí será la tapa del libro; su portada original queda dentro como primera página.', '此处选择的封面将成为图书的封皮；原封面会作为第一页保留在书内。', 'A capa escolhida aqui passa a ser a capa dura do livro; a capa original fica dentro como primeira página.', 'La copertina scelta qui diventa la copertina rigida del libro; quella originale resta dentro come prima pagina.', 'La couverture choisie ici devient la couverture rigide du livre ; celle d’origine reste à l’intérieur comme première page.'),
+('Highlights and notes', 'Subrayados y notas', '标注与笔记', 'Destaques e notas', 'Evidenziazioni e note', 'Surlignages et notes'),
+('Export notes…', 'Exportar notas…', '导出笔记…', 'Exportar notas…', 'Esporta note…', 'Exporter les notes…'),
+('Edit note…', 'Editar nota…', '编辑笔记…', 'Editar nota…', 'Modifica nota…', 'Modifier la note…'),
+('Remove highlight', 'Quitar subrayado', '移除标注', 'Remover destaque', 'Rimuovi evidenziazione', 'Retirer le surlignage'),
+('Select text on a page to highlight it or add a note.', 'Selecciona texto en una página para subrayarlo o añadir una nota.', '在页面上选择文字即可标注或添加笔记。', 'Selecione texto numa página para o destacar ou adicionar uma nota.', 'Seleziona del testo su una pagina per evidenziarlo o aggiungere una nota.', 'Sélectionnez du texte sur une page pour le surligner ou ajouter une note.'),
+('Yellow', 'Amarillo', '黄色', 'Amarelo', 'Giallo', 'Jaune'),
+('Green', 'Verde', '绿色', 'Verde', 'Verde', 'Vert'),
+('Blue', 'Azul', '蓝色', 'Azul', 'Blu', 'Bleu'),
+('Pink', 'Rosa', '粉色', 'Rosa', 'Rosa', 'Rose'),
+('Highlight in %1', 'Subrayar en %1', '用%1标注', 'Destacar a %1', 'Evidenzia in %1', 'Surligner en %1'),
+('Add a note…', 'Añadir una nota…', '添加笔记…', 'Adicionar uma nota…', 'Aggiungi una nota…', 'Ajouter une note…'),
+('Copy', 'Copiar', '复制', 'Copiar', 'Copia', 'Copier'),
+('Note', 'Nota', '笔记', 'Nota', 'Nota', 'Note'),
+('Export notes', 'Exportar notas', '导出笔记', 'Exportar notas', 'Esporta note', 'Exporter les notes'),
+('Notes - %1', 'Notas - %1', '笔记 - %1', 'Notas - %1', 'Note - %1', 'Notes - %1'),
+('Markdown (*.md)', 'Markdown (*.md)', 'Markdown (*.md)', 'Markdown (*.md)', 'Markdown (*.md)', 'Markdown (*.md)'),
+('Notes exported to %1', 'Notas exportadas a %1', '笔记已导出到 %1', 'Notas exportadas para %1', 'Note esportate in %1', 'Notes exportées dans %1'),
 ]
 
 def main():

@@ -567,6 +567,27 @@ const QHash<QString, Painter> &painters()
             tip.cubicTo(8, 21.5, 13, 19.5, 11.5, 12.5);
             k.path(tip, true);
         });
+        m.insert(QStringLiteral("highlighter"), [](Pen &k) {
+            // Marker pen above a marked line.
+            QPainterPath body;
+            body.moveTo(9, 14);
+            body.lineTo(17.5, 3.5);
+            body.lineTo(21, 6.5);
+            body.lineTo(12.5, 17);
+            body.closeSubpath();
+            k.path(body);
+            k.poly(QPolygonF{{9, 14}, {12.5, 17}, {10, 18.5}, {7.5, 16}}, true, true);
+            k.line(3, 21, 21, 21, 2.6);
+        });
+        m.insert(QStringLiteral("note"), [](Pen &k) {
+            k.rect(4, 4, 16, 16, 2);
+            k.textLines(7.5, 9, {9, 9, 6}, 3.6);
+        });
+        m.insert(QStringLiteral("copy"), [](Pen &k) {
+            k.rect(8, 7, 11, 14, 1.5);
+            k.line(5, 17, 5, 4.5);
+            k.line(5, 4.5, 14, 4.5);
+        });
         m.insert(QStringLiteral("close"), [](Pen &k) {
             k.line(6, 6, 18, 18, 2);
             k.line(18, 6, 6, 18, 2);

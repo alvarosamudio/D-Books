@@ -893,6 +893,62 @@
         <source>Cover</source>
         <translation>Capa</translation>
     </message>
+    <message>
+        <source>Yellow</source>
+        <translation>Amarelo</translation>
+    </message>
+    <message>
+        <source>Green</source>
+        <translation>Verde</translation>
+    </message>
+    <message>
+        <source>Blue</source>
+        <translation>Azul</translation>
+    </message>
+    <message>
+        <source>Pink</source>
+        <translation>Rosa</translation>
+    </message>
+    <message>
+        <source>Highlight in %1</source>
+        <translation>Destacar a %1</translation>
+    </message>
+    <message>
+        <source>Add a note…</source>
+        <translation>Adicionar uma nota…</translation>
+    </message>
+    <message>
+        <source>Note</source>
+        <translation>Nota</translation>
+    </message>
+    <message>
+        <source>Copy</source>
+        <translation>Copiar</translation>
+    </message>
+    <message>
+        <source>Edit note…</source>
+        <translation>Editar nota…</translation>
+    </message>
+    <message>
+        <source>Remove highlight</source>
+        <translation>Remover destaque</translation>
+    </message>
+    <message>
+        <source>Export notes</source>
+        <translation>Exportar notas</translation>
+    </message>
+    <message>
+        <source>Notes - %1</source>
+        <translation>Notas - %1</translation>
+    </message>
+    <message>
+        <source>Markdown (*.md)</source>
+        <translation>Markdown (*.md)</translation>
+    </message>
+    <message>
+        <source>Notes exported to %1</source>
+        <translation>Notas exportadas para %1</translation>
+    </message>
 </context>
 <context>
     <name>DBooks::PageProvider</name>
@@ -946,6 +1002,26 @@
     <message>
         <source>No matches for “%1”.</source>
         <translation>Sem resultados para “%1”.</translation>
+    </message>
+    <message>
+        <source>Highlights and notes</source>
+        <translation>Destaques e notas</translation>
+    </message>
+    <message>
+        <source>Export notes…</source>
+        <translation>Exportar notas…</translation>
+    </message>
+    <message>
+        <source>Edit note…</source>
+        <translation>Editar nota…</translation>
+    </message>
+    <message>
+        <source>Remove highlight</source>
+        <translation>Remover destaque</translation>
+    </message>
+    <message>
+        <source>Select text on a page to highlight it or add a note.</source>
+        <translation>Selecione texto numa página para o destacar ou adicionar uma nota.</translation>
     </message>
 </context>
 <context>

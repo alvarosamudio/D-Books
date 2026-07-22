@@ -12,10 +12,14 @@
 #include "shelvespanel.h"
 
 #include <QActionGroup>
+#include <QClipboard>
+#include <QDir>
+#include <QGuiApplication>
 #include <QApplication>
 #include <QCloseEvent>
 #include <QCollator>
 #include <QDesktopServices>
+#include <QFile>
 #include <QFileDialog>
 #include <QFileInfo>
 #include <QFontComboBox>
@@ -509,6 +513,30 @@ QWidget *MainWindow::buildReaderPage()
         onPageChanged();
     });
     connect(m_panel, &ReaderPanel::searchRequested, this, &MainWindow::runSearch);
+    connect(m_view, &BookView::selectionFinished, this, &MainWindow::showSelectionMenu);
+    connect(m_view, &BookView::highlightClicked, this, &MainWindow::showHighlightMenu);
+    connect(m_panel, &ReaderPanel::highlightActivated, this, [this](int i) {
+        const QList<Highlight> marks = currentHighlights();
+        if (i >= 0 && i < marks.size())
+            m_view->goToPosition(QStringLiteral("c:%1:%2").arg(marks.at(i).chapter).arg(marks.at(i).from));
+    });
+    connect(m_panel, &ReaderPanel::highlightRemoved, this, [this](int i) {
+        QList<Highlight> marks = currentHighlights();
+        if (i >= 0 && i < marks.size()) {
+            marks.removeAt(i);
+            storeHighlights(marks);
+        }
+    });
+    connect(m_panel, &ReaderPanel::highlightNoteRequested, this, &MainWindow::editHighlightNote);
+    connect(m_panel, &ReaderPanel::exportRequested, this, &MainWindow::exportNotes);
+    auto *copy = new QAction(this);
+    copy->setShortcut(QKeySequence::Copy);
+    connect(copy, &QAction::triggered, this, [this] {
+        if (m_provider && m_view->hasSelection())
+            QGuiApplication::clipboard()->setText(
+                m_provider->textRange(m_view->selectionChapter(), m_view->selectionFrom(), m_view->selectionTo()));
+    });
+    page->addAction(copy);
     return page;
 }
 
@@ -1143,6 +1171,9 @@ void MainWindow::openBook(const QString &id, bool animate)
     m_panel->setToc(doc->toc());
     m_panel->setBookmarks(book.bookmarks);
     m_panel->setResults(QString(), {});
+    m_provider->setHighlights(book.highlights);
+    m_view->setHighlights(book.highlights);
+    m_panel->setHighlights(book.highlights);
     m_bookSearch->clear();
     m_fontSizeLabel->setText(QStringLiteral("%1 px").arg(m_settings.fontSize));
     setShowingLibrary(false);
@@ -1346,6 +1377,171 @@ void MainWindow::toggleFullScreen()
         m_readRibbon->setCollapsed(true);
         showFullScreen();
         m_fullScreenAct->setChecked(true);
+    }
+}
+
+QList<Highlight> MainWindow::currentHighlights() const
+{
+    const Book *b = Library::instance()->find(m_bookId);
+    return b ? b->highlights : QList<Highlight>();
+}
+
+void MainWindow::storeHighlights(const QList<Highlight> &highlights)
+{
+    const Book *b = Library::instance()->find(m_bookId);
+    if (!b || !m_provider)
+        return;
+    Book copy = *b;
+    QList<Highlight> sorted = highlights;
+    std::sort(sorted.begin(), sorted.end(), [](const Highlight &a, const Highlight &b) {
+        return a.chapter != b.chapter ? a.chapter < b.chapter : a.from < b.from;
+    });
+    copy.highlights = sorted;
+    Library::instance()->update(copy);
+    m_provider->setHighlights(sorted);
+    m_view->setHighlights(sorted);
+    m_panel->setHighlights(sorted);
+}
+
+namespace {
+
+QIcon colorDot(const QString &name)
+{
+    QPixmap dot(32, 32);
+    dot.fill(Qt::transparent);
+    QPainter p(&dot);
+    p.setRenderHint(QPainter::Antialiasing);
+    p.setPen(QPen(QColor(0, 0, 0, 70), 1.5));
+    p.setBrush(PageProvider::highlightColor(name));
+    p.drawEllipse(QRectF(5, 5, 22, 22));
+    return QIcon(dot);
+}
+
+const QList<QPair<QString, const char *>> &highlightColors()
+{
+    static const QList<QPair<QString, const char *>> list{
+        {QStringLiteral("yellow"), QT_TRANSLATE_NOOP("DBooks::MainWindow", "Yellow")},
+        {QStringLiteral("green"), QT_TRANSLATE_NOOP("DBooks::MainWindow", "Green")},
+        {QStringLiteral("blue"), QT_TRANSLATE_NOOP("DBooks::MainWindow", "Blue")},
+        {QStringLiteral("pink"), QT_TRANSLATE_NOOP("DBooks::MainWindow", "Pink")},
+    };
+    return list;
+}
+
+} // namespace
+
+void MainWindow::showSelectionMenu(const QPoint &globalPos)
+{
+    if (!m_provider || !m_view->hasSelection())
+        return;
+    Highlight h;
+    h.chapter = m_view->selectionChapter();
+    h.from = m_view->selectionFrom();
+    h.to = m_view->selectionTo();
+    h.text = m_provider->textRange(h.chapter, h.from, h.to).trimmed();
+    h.created = QDateTime::currentDateTime();
+    QMenu menu(this);
+    for (const auto &c : highlightColors()) {
+        menu.addAction(colorDot(c.first), tr("Highlight in %1").arg(tr(c.second).toLower()), this, [this, h, name = c.first] {
+            Highlight mark = h;
+            mark.color = name;
+            QList<Highlight> marks = currentHighlights();
+            marks << mark;
+            storeHighlights(marks);
+        });
+    }
+    menu.addAction(themeIcon(QStringLiteral("note")), tr("Add a note…"), this, [this, h] {
+        bool ok = false;
+        const QString note = QInputDialog::getMultiLineText(this, tr("Note"), QStringLiteral("“%1”").arg(h.text.left(200)), QString(), &ok);
+        if (!ok)
+            return;
+        Highlight mark = h;
+        mark.color = QStringLiteral("yellow");
+        mark.note = note.trimmed();
+        QList<Highlight> marks = currentHighlights();
+        marks << mark;
+        storeHighlights(marks);
+    });
+    menu.addSeparator();
+    menu.addAction(themeIcon(QStringLiteral("copy")), tr("Copy"), this, [h] { QGuiApplication::clipboard()->setText(h.text); });
+    menu.exec(globalPos);
+    m_view->clearSelection();
+}
+
+void MainWindow::showHighlightMenu(int index, const QPoint &globalPos)
+{
+    QList<Highlight> marks = currentHighlights();
+    if (index < 0 || index >= marks.size())
+        return;
+    QMenu menu(this);
+    for (const auto &c : highlightColors()) {
+        QAction *a = menu.addAction(colorDot(c.first), tr(c.second), this, [this, index, name = c.first] {
+            QList<Highlight> m = currentHighlights();
+            if (index < m.size()) {
+                m[index].color = name;
+                storeHighlights(m);
+            }
+        });
+        a->setCheckable(true);
+        a->setChecked(marks.at(index).color == c.first);
+    }
+    menu.addSeparator();
+    menu.addAction(themeIcon(QStringLiteral("note")), marks.at(index).note.isEmpty() ? tr("Add a note…") : tr("Edit note…"), this,
+                   [this, index] { editHighlightNote(index); });
+    menu.addAction(themeIcon(QStringLiteral("copy")), tr("Copy"), this,
+                   [text = marks.at(index).text] { QGuiApplication::clipboard()->setText(text); });
+    menu.addAction(themeIcon(QStringLiteral("delete")), tr("Remove highlight"), this, [this, index] {
+        QList<Highlight> m = currentHighlights();
+        if (index < m.size()) {
+            m.removeAt(index);
+            storeHighlights(m);
+        }
+    });
+    menu.exec(globalPos);
+}
+
+void MainWindow::editHighlightNote(int index)
+{
+    QList<Highlight> marks = currentHighlights();
+    if (index < 0 || index >= marks.size())
+        return;
+    bool ok = false;
+    const QString note = QInputDialog::getMultiLineText(this, tr("Note"), QStringLiteral("“%1”").arg(marks.at(index).text.left(200)),
+                                                        marks.at(index).note, &ok);
+    if (!ok)
+        return;
+    marks[index].note = note.trimmed();
+    storeHighlights(marks);
+}
+
+void MainWindow::exportNotes()
+{
+    const Book *b = Library::instance()->find(m_bookId);
+    if (!b)
+        return;
+    const QString path = QFileDialog::getSaveFileName(this, tr("Export notes"),
+                                                      QDir::homePath() + QLatin1Char('/') + tr("Notes - %1").arg(b->title) + QStringLiteral(".md"),
+                                                      tr("Markdown (*.md)"));
+    if (path.isEmpty())
+        return;
+    QString md = QStringLiteral("# %1\n\n").arg(b->title);
+    if (!b->authors.isEmpty())
+        md += QStringLiteral("*%1*\n\n").arg(b->authorText());
+    QString lastChapter;
+    for (const Highlight &h : b->highlights) {
+        const QString chapter = m_provider ? m_provider->chapterTitle(PageRef{h.chapter, 0}) : QString();
+        if (!chapter.isEmpty() && chapter != lastChapter) {
+            md += QStringLiteral("## %1\n\n").arg(chapter);
+            lastChapter = chapter;
+        }
+        md += QStringLiteral("> %1\n\n").arg(h.text.simplified());
+        if (!h.note.isEmpty())
+            md += h.note + QStringLiteral("\n\n");
+    }
+    QFile f(path);
+    if (f.open(QIODevice::WriteOnly | QIODevice::Text)) {
+        f.write(md.toUtf8());
+        DMessageManager::instance()->sendMessage(this, themeIcon(QStringLiteral("note")), tr("Notes exported to %1").arg(QFileInfo(path).fileName()));
     }
 }
 

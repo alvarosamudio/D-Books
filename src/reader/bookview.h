@@ -47,6 +47,16 @@ public:
     QRectF coverRect() const;
     bool isClosed() const { return m_closed; }
 
+    // Text selection (reflowable books): drag over the text; page turns are
+    // dragged from the page corners and outer edges.
+    bool hasSelection() const { return m_selFrom >= 0 && m_selTo > m_selFrom; }
+    int selectionChapter() const { return m_selRef.chapter; }
+    int selectionFrom() const { return qMin(m_selFrom, m_selTo); }
+    int selectionTo() const { return qMax(m_selFrom, m_selTo); }
+    void clearSelection();
+    // Marked passages, to recognise clicks on them.
+    void setHighlights(const QList<Highlight> &highlights) { m_marks = highlights; }
+
     // Fixed-layout zoom (1 = whole page).
     double zoom() const { return m_zoom; }
     void setZoom(double zoom);
@@ -65,6 +75,10 @@ Q_SIGNALS:
     void historyChanged();
     // Ctrl+wheel over reflowable text: +1 larger, -1 smaller.
     void textSizeStep(int step);
+    // Text was selected (global position: where to show the menu).
+    void selectionFinished(const QPoint &globalPos);
+    // A marked passage was clicked.
+    void highlightClicked(int index, const QPoint &globalPos);
 
 protected:
     void paintEvent(QPaintEvent *event) override;
@@ -116,9 +130,20 @@ private:
     // Point as fractions of the page shown in rect (fixed pages keep their proportions).
     QPointF pageFraction(const QRectF &rect, PageRef ref, const QPointF &pos) const;
     Face faceFor(const Spread &s, bool right) const;
+    // Where dragging turns the page instead of selecting text.
+    bool inTurnZone(const QPointF &pos) const;
+    // Page under a point (and its rect), or an invalid page.
+    PageRef pageAt(const QPointF &pos, QRectF *rect) const;
 
     QPointer<PageProvider> m_provider;
     QImage m_cover;
+    QList<Highlight> m_marks;
+    PageRef m_selRef;
+    QRectF m_selPage;
+    int m_selFrom = -1;
+    int m_selTo = -1;
+    bool m_selecting = false;
+    bool m_selectCandidate = false;
     bool m_closed = false;
     bool m_boardTurning = false;
     bool m_boardOpening = true;

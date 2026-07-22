@@ -82,6 +82,13 @@ private:
     void goToPage();
     void runSearch(const QString &text);
     void toggleFullScreen();
+    // Highlights and notes.
+    void showSelectionMenu(const QPoint &globalPos);
+    void showHighlightMenu(int index, const QPoint &globalPos);
+    void storeHighlights(const QList<Highlight> &highlights);
+    void editHighlightNote(int index);
+    void exportNotes();
+    QList<Highlight> currentHighlights() const;
 
     // Pages.
     QStackedWidget *m_pages = nullptr;

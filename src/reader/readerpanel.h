@@ -23,13 +23,14 @@ class ReaderPanel : public QWidget
 {
     Q_OBJECT
 public:
-    enum Page { Contents, Bookmarks, Search };
+    enum Page { Contents, Bookmarks, Search, Notes };
 
     explicit ReaderPanel(QWidget *parent = nullptr);
 
     void setToc(const QList<TocEntry> &toc);
     void setBookmarks(const QList<Bookmark> &bookmarks);
     void setResults(const QString &text, const QList<SearchHit> &hits);
+    void setHighlights(const QList<Highlight> &highlights);
     void showPage(Page page);
     Page currentPage() const;
     void focusSearch();
@@ -41,6 +42,10 @@ Q_SIGNALS:
     void positionActivated(const QString &position);
     void bookmarkRemoved(int index);
     void searchRequested(const QString &text);
+    void highlightActivated(int index);
+    void highlightRemoved(int index);
+    void highlightNoteRequested(int index);
+    void exportRequested();
 
 private:
     Dtk::Widget::DButtonBox *m_tabs;
@@ -48,6 +53,7 @@ private:
     QTreeWidget *m_toc;
     QListWidget *m_bookmarks;
     QListWidget *m_results;
+    QListWidget *m_notes;
     Dtk::Widget::DSearchEdit *m_search;
     QList<TocEntry> m_entries;
     QList<Bookmark> m_marks;

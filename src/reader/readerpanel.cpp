@@ -6,6 +6,8 @@
 #include <QLabel>
 #include <QListWidget>
 #include <QMenu>
+#include <QPainter>
+#include <QPushButton>
 #include <QStackedWidget>
 #include <QTreeWidget>
 #include <QVBoxLayout>
@@ -24,6 +26,7 @@ ReaderPanel::ReaderPanel(QWidget *parent)
     , m_toc(new QTreeWidget(this))
     , m_bookmarks(new QListWidget(this))
     , m_results(new QListWidget(this))
+    , m_notes(new QListWidget(this))
     , m_search(new DSearchEdit(this))
 {
     setFixedWidth(280);
@@ -36,7 +39,11 @@ ReaderPanel::ReaderPanel(QWidget *parent)
     marks->setToolTip(tr("Bookmarks"));
     auto *find = new DButtonBoxButton(themeIcon(QStringLiteral("search")), QString(), m_tabs);
     find->setToolTip(tr("Search"));
-    m_tabs->setButtonList({contents, marks, find}, true);
+    auto *notes = new DButtonBoxButton(themeIcon(QStringLiteral("highlighter")), QString(), m_tabs);
+    notes->setToolTip(tr("Highlights and notes"));
+    m_tabs->setButtonList({contents, marks, find, notes}, true);
+    for (DButtonBoxButton *b : {contents, marks, find, notes})
+        b->setIconSize(QSize(18, 18));
     contents->setChecked(true);
     layout->addWidget(m_tabs);
     layout->addWidget(m_stack, 1);
@@ -64,6 +71,34 @@ ReaderPanel::ReaderPanel(QWidget *parent)
     m_results->setAccessibleName(tr("Search results"));
     sl->addWidget(m_results, 1);
     m_stack->addWidget(searchPage);
+
+    auto *notesPage = new QWidget(this);
+    auto *nl = new QVBoxLayout(notesPage);
+    nl->setContentsMargins(0, 0, 0, 0);
+    m_notes->setFrameShape(QFrame::NoFrame);
+    m_notes->setWordWrap(true);
+    m_notes->setContextMenuPolicy(Qt::CustomContextMenu);
+    m_notes->setAccessibleName(tr("Highlights and notes"));
+    nl->addWidget(m_notes, 1);
+    auto *exportButton = new QPushButton(themeIcon(QStringLiteral("note")), tr("Export notes…"), notesPage);
+    nl->addWidget(exportButton);
+    m_stack->addWidget(notesPage);
+    connect(exportButton, &QPushButton::clicked, this, &ReaderPanel::exportRequested);
+    connect(m_notes, &QListWidget::itemClicked, this, [this](QListWidgetItem *item) {
+        const int i = item->data(Qt::UserRole).toInt();
+        if (i >= 0)
+            Q_EMIT highlightActivated(i);
+    });
+    connect(m_notes, &QListWidget::customContextMenuRequested, this, [this](const QPoint &pos) {
+        QListWidgetItem *item = m_notes->itemAt(pos);
+        if (!item || item->data(Qt::UserRole).toInt() < 0)
+            return;
+        const int i = item->data(Qt::UserRole).toInt();
+        QMenu menu(this);
+        menu.addAction(themeIcon(QStringLiteral("note")), tr("Edit note…"), this, [this, i] { Q_EMIT highlightNoteRequested(i); });
+        menu.addAction(themeIcon(QStringLiteral("delete")), tr("Remove highlight"), this, [this, i] { Q_EMIT highlightRemoved(i); });
+        menu.exec(m_notes->viewport()->mapToGlobal(pos));
+    });
 
     connect(m_tabs, &DButtonBox::buttonClicked, this, [this](QAbstractButton *b) {
         m_stack->setCurrentIndex(m_tabs->id(b));
@@ -157,6 +192,37 @@ void ReaderPanel::setResults(const QString &text, const QList<SearchHit> &hits)
     }
     if (hits.isEmpty() && !text.isEmpty()) {
         auto *item = new QListWidgetItem(tr("No matches for “%1”.").arg(text), m_results);
+        item->setFlags(Qt::NoItemFlags);
+    }
+}
+
+void ReaderPanel::setHighlights(const QList<Highlight> &highlights)
+{
+    m_notes->clear();
+    for (int i = 0; i < highlights.size(); ++i) {
+        const Highlight &h = highlights.at(i);
+        QPixmap dot(16, 16);
+        dot.fill(Qt::transparent);
+        {
+            QPainter p(&dot);
+            p.setRenderHint(QPainter::Antialiasing);
+            p.setPen(Qt::NoPen);
+            p.setBrush(PageProvider::highlightColor(h.color));
+            p.drawRoundedRect(QRectF(2, 2, 12, 12), 3, 3);
+        }
+        QString text = h.text.simplified();
+        if (text.size() > 160)
+            text = text.left(160) + QStringLiteral("…");
+        QString label = QStringLiteral("“%1”").arg(text);
+        if (!h.note.isEmpty())
+            label += QStringLiteral("\n✎ ") + h.note;
+        auto *item = new QListWidgetItem(QIcon(dot), label, m_notes);
+        item->setData(Qt::UserRole, i);
+        item->setToolTip(h.note.isEmpty() ? h.text : h.text + QStringLiteral("\n\n") + h.note);
+    }
+    if (highlights.isEmpty()) {
+        auto *item = new QListWidgetItem(tr("Select text on a page to highlight it or add a note."), m_notes);
+        item->setData(Qt::UserRole, -1);
         item->setFlags(Qt::NoItemFlags);
     }
 }

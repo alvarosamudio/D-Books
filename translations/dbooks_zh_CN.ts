@@ -893,6 +893,62 @@
         <source>Cover</source>
         <translation>封面</translation>
     </message>
+    <message>
+        <source>Yellow</source>
+        <translation>黄色</translation>
+    </message>
+    <message>
+        <source>Green</source>
+        <translation>绿色</translation>
+    </message>
+    <message>
+        <source>Blue</source>
+        <translation>蓝色</translation>
+    </message>
+    <message>
+        <source>Pink</source>
+        <translation>粉色</translation>
+    </message>
+    <message>
+        <source>Highlight in %1</source>
+        <translation>用%1标注</translation>
+    </message>
+    <message>
+        <source>Add a note…</source>
+        <translation>添加笔记…</translation>
+    </message>
+    <message>
+        <source>Note</source>
+        <translation>笔记</translation>
+    </message>
+    <message>
+        <source>Copy</source>
+        <translation>复制</translation>
+    </message>
+    <message>
+        <source>Edit note…</source>
+        <translation>编辑笔记…</translation>
+    </message>
+    <message>
+        <source>Remove highlight</source>
+        <translation>移除标注</translation>
+    </message>
+    <message>
+        <source>Export notes</source>
+        <translation>导出笔记</translation>
+    </message>
+    <message>
+        <source>Notes - %1</source>
+        <translation>笔记 - %1</translation>
+    </message>
+    <message>
+        <source>Markdown (*.md)</source>
+        <translation>Markdown (*.md)</translation>
+    </message>
+    <message>
+        <source>Notes exported to %1</source>
+        <translation>笔记已导出到 %1</translation>
+    </message>
 </context>
 <context>
     <name>DBooks::PageProvider</name>
@@ -946,6 +1002,26 @@
     <message>
         <source>No matches for “%1”.</source>
         <translation>没有与“%1”匹配的结果。</translation>
+    </message>
+    <message>
+        <source>Highlights and notes</source>
+        <translation>标注与笔记</translation>
+    </message>
+    <message>
+        <source>Export notes…</source>
+        <translation>导出笔记…</translation>
+    </message>
+    <message>
+        <source>Edit note…</source>
+        <translation>编辑笔记…</translation>
+    </message>
+    <message>
+        <source>Remove highlight</source>
+        <translation>移除标注</translation>
+    </message>
+    <message>
+        <source>Select text on a page to highlight it or add a note.</source>
+        <translation>在页面上选择文字即可标注或添加笔记。</translation>
     </message>
 </context>
 <context>

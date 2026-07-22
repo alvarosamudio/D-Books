@@ -213,6 +213,7 @@ void BookView::setCurrentSpread(const Spread &s)
     if (!s.isValid())
         return;
     m_spread = s;
+    m_selFrom = m_selTo = -1;
     m_position = m_provider->position(firstOf(s));
     update();
     Q_EMIT currentChanged();
@@ -555,6 +556,42 @@ QPointF BookView::pageFraction(const QRectF &rect, PageRef ref, const QPointF &p
     return QPointF((pos.x() - area.left()) / area.width(), (pos.y() - area.top()) / area.height());
 }
 
+bool BookView::inTurnZone(const QPointF &pos) const
+{
+    if (!m_provider || m_provider->isFixed())
+        return true;
+    const qreal zone = 0.14;
+    if (m_rightRect.contains(pos) && pos.x() > m_rightRect.right() - m_rightRect.width() * zone)
+        return true;
+    if (m_two && m_leftRect.contains(pos))
+        return pos.x() < m_leftRect.left() + m_leftRect.width() * zone;
+    if (!m_two && m_rightRect.contains(pos))
+        return pos.x() < m_rightRect.left() + m_rightRect.width() * zone;
+    return !m_rightRect.contains(pos);
+}
+
+PageRef BookView::pageAt(const QPointF &pos, QRectF *rect) const
+{
+    if (m_two && m_leftRect.contains(pos)) {
+        *rect = m_leftRect;
+        return m_spread.left;
+    }
+    if (m_rightRect.contains(pos)) {
+        *rect = m_rightRect;
+        return m_spread.right;
+    }
+    return {};
+}
+
+void BookView::clearSelection()
+{
+    if (m_selFrom < 0 && !m_selecting)
+        return;
+    m_selFrom = m_selTo = -1;
+    m_selecting = false;
+    update();
+}
+
 BookView::Face BookView::faceFor(const Spread &s, bool right) const
 {
     const PageRef r = right ? s.right : s.left;
@@ -797,6 +834,15 @@ void BookView::paintEvent(QPaintEvent *)
     }
     if (!m_turning) {
         paintSpread(p, m_spread, 0);
+        if (hasSelection()) {
+            QColor sel = palette().color(QPalette::Highlight);
+            sel.setAlpha(80);
+            p.setPen(Qt::NoPen);
+            p.setBrush(sel);
+            for (const QRectF &f : m_provider->rangeRects(m_selRef, selectionFrom(), selectionTo()))
+                p.drawRect(QRectF(m_selPage.left() + f.x() * m_selPage.width(), m_selPage.top() + f.y() * m_selPage.height(),
+                                  f.width() * m_selPage.width(), f.height() * m_selPage.height()));
+        }
         return;
     }
     switch (m_settings.turn) {
@@ -926,6 +972,9 @@ void BookView::mousePressEvent(QMouseEvent *event)
     m_panning = false;
     m_pressPos = event->position();
     m_lastPos = event->position();
+    QRectF pageRect;
+    m_selectCandidate = !m_closed && !m_turning && m_zoom == 1.0 && !inTurnZone(m_pressPos)
+                        && pageAt(m_pressPos, &pageRect).isValid();
 }
 
 void BookView::mouseMoveEvent(QMouseEvent *event)
@@ -940,7 +989,29 @@ void BookView::mouseMoveEvent(QMouseEvent *event)
             link = m_provider->linkAt(ref, pageFraction(pageRect, ref, pos));
         const bool nearCorner = (pos.x() > m_rightRect.right() - m_rightRect.width() * 0.18 && m_rightRect.contains(pos))
                                 || (m_two && pos.x() < m_leftRect.left() + m_leftRect.width() * 0.18 && m_leftRect.contains(pos));
-        setCursor(!link.isEmpty() ? Qt::PointingHandCursor : (nearCorner && m_settings.turn == ReaderSettings::Curl) ? Qt::OpenHandCursor : Qt::ArrowCursor);
+        const bool overText = m_provider && !m_provider->isFixed() && !m_closed && !inTurnZone(pos)
+                              && pageRect.contains(pos) && ref.isValid();
+        setCursor(!link.isEmpty() ? Qt::PointingHandCursor
+                  : (nearCorner && m_settings.turn == ReaderSettings::Curl) ? Qt::OpenHandCursor
+                  : overText ? Qt::IBeamCursor
+                             : Qt::ArrowCursor);
+        return;
+    }
+    if (m_selectCandidate && !m_dragging) {
+        if (!m_selecting) {
+            if ((pos - m_pressPos).manhattanLength() < 5)
+                return;
+            m_selRef = pageAt(m_pressPos, &m_selPage);
+            m_selFrom = m_provider->hitPosition(m_selRef, pageFraction(m_selPage, m_selRef, m_pressPos));
+            m_selecting = m_selFrom >= 0;
+            if (!m_selecting)
+                return;
+            setCursor(Qt::IBeamCursor);
+        }
+        // The selection stays on the page where it started.
+        const QPointF clamped(qBound(m_selPage.left(), pos.x(), m_selPage.right()), qBound(m_selPage.top(), pos.y(), m_selPage.bottom()));
+        m_selTo = m_provider->hitPosition(m_selRef, pageFraction(m_selPage, m_selRef, clamped));
+        update();
         return;
     }
     if (m_zoom > 1.0 && !m_dragging) {
@@ -1010,6 +1081,32 @@ void BookView::mouseReleaseEvent(QMouseEvent *event)
     if (m_closed && (pos - m_pressPos).manhattanLength() < 8) {
         next();
         return;
+    }
+    if (m_selecting) {
+        m_selecting = false;
+        unsetCursor();
+        if (hasSelection())
+            Q_EMIT selectionFinished(mapToGlobal(pos.toPoint()) + QPoint(0, 12));
+        else
+            clearSelection();
+        return;
+    }
+    if (hasSelection() && (pos - m_pressPos).manhattanLength() < 8) {
+        // A click elsewhere only drops the selection.
+        clearSelection();
+        return;
+    }
+    if ((pos - m_pressPos).manhattanLength() < 8 && m_provider && !m_provider->isFixed() && !m_marks.isEmpty()) {
+        QRectF pageRect;
+        const PageRef ref = pageAt(pos, &pageRect);
+        const int at = ref.isValid() ? m_provider->hitPosition(ref, pageFraction(pageRect, ref, pos)) : -1;
+        for (int i = 0; at >= 0 && i < m_marks.size(); ++i) {
+            const Highlight &h = m_marks.at(i);
+            if (h.chapter == ref.chapter && at >= h.from && at < h.to) {
+                Q_EMIT highlightClicked(i, mapToGlobal(pos.toPoint()) + QPoint(0, 12));
+                return;
+            }
+        }
     }
     // A plain click: follow a link, or turn towards the side clicked.
     if ((pos - m_pressPos).manhattanLength() < 8 && m_provider && !m_turning) {
