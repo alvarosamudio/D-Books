@@ -18,7 +18,7 @@ endif()
 
 include(GNUInstallDirs)
 
-find_package(Qt6 REQUIRED COMPONENTS Core Gui Widgets Xml Concurrent LinguistTools)
+find_package(Qt6 REQUIRED COMPONENTS Core Gui Widgets Xml Concurrent Multimedia LinguistTools)
 find_package(Dtk6 REQUIRED COMPONENTS Core Gui Widget)
 find_package(ZLIB REQUIRED)
 find_package(PkgConfig REQUIRED)
@@ -52,6 +52,7 @@ add_executable(dbooks
     src/reader/bookview.cpp src/reader/bookview.h
     src/reader/openanimation.cpp src/reader/openanimation.h
     src/reader/pageprovider.cpp src/reader/pageprovider.h
+    src/reader/pagesound.cpp src/reader/pagesound.h
     src/reader/readerpanel.cpp src/reader/readerpanel.h
     src/reader/readersettings.cpp src/reader/readersettings.h
     data/dbooks.qrc
@@ -60,7 +61,7 @@ add_executable(dbooks
 target_include_directories(dbooks PRIVATE src src/app src/formats src/library src/reader)
 target_compile_definitions(dbooks PRIVATE DBOOKS_VERSION="${PROJECT_VERSION}")
 target_link_libraries(dbooks PRIVATE
-    Qt6::Core Qt6::Gui Qt6::Widgets Qt6::Xml Qt6::Concurrent
+    Qt6::Core Qt6::Gui Qt6::Widgets Qt6::Xml Qt6::Concurrent Qt6::Multimedia
     Dtk6::Core Dtk6::Gui Dtk6::Widget
     ZLIB::ZLIB PkgConfig::POPPLER_QT6 ${CMAKE_DL_LIBS})
 

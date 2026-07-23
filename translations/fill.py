@@ -266,6 +266,8 @@ T = [
 ('Notes - %1', 'Notas - %1', '笔记 - %1', 'Notas - %1', 'Note - %1', 'Notes - %1'),
 ('Markdown (*.md)', 'Markdown (*.md)', 'Markdown (*.md)', 'Markdown (*.md)', 'Markdown (*.md)', 'Markdown (*.md)'),
 ('Notes exported to %1', 'Notas exportadas a %1', '笔记已导出到 %1', 'Notas exportadas para %1', 'Note esportate in %1', 'Notes exportées dans %1'),
+('Paper sound', 'Sonido de papel', '纸张声音', 'Som de papel', 'Suono della carta', 'Bruit du papier'),
+('Rustle of paper when a page turns', 'Roce del papel al pasar la página', '翻页时的纸张沙沙声', 'Ruído do papel ao virar a página', 'Fruscio della carta quando si gira pagina', 'Froissement du papier quand la page tourne'),
 ]
 
 def main():

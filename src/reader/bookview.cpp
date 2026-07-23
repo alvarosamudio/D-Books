@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "bookview.h"
+#include "pagesound.h"
 
 #include <QDebug>
 #include <QDesktopServices>
@@ -93,6 +94,7 @@ BookView::BookView(QWidget *parent)
         Q_EMIT currentChanged();
     });
     m_wheelClock.start();
+    m_sound = new PageSound(this);
 }
 
 void BookView::setProvider(PageProvider *provider, const QColor &boardColor, const QString &position,
@@ -151,6 +153,7 @@ void BookView::setProvider(PageProvider *provider, const QColor &boardColor, con
 void BookView::setSettings(const ReaderSettings &settings)
 {
     m_settings = settings;
+    m_sound->setEnabled(settings.sound);
     if (!m_provider) {
         update();
         return;
@@ -272,6 +275,7 @@ void BookView::startBoard(bool opening)
         update();
         return;
     }
+    m_sound->playCover();
     m_boardAnim.setStartValue(opening ? 0.0 : 1.0);
     m_boardAnim.setEndValue(opening ? 1.0 : 0.0);
     m_boardAnim.setDuration(m_settings.turn == ReaderSettings::None ? 1 : int(m_settings.turnMs * 1.5));
@@ -493,6 +497,8 @@ void BookView::startTurn(bool forward)
         update();
         return;
     }
+    if (m_settings.turn == ReaderSettings::Curl)
+        m_sound->playPage();
     m_anim.setStartValue(0.0);
     m_anim.setEndValue(1.0);
     // Faster when several turns are queued (keys held down).
@@ -1089,6 +1095,8 @@ void BookView::mouseReleaseEvent(QMouseEvent *event)
         const QPointF c = m_cornerTop ? r.topRight() : r.bottomRight();
         m_settleFrom = m_corner;
         m_settleTo = toB ? QPointF(c.x() - 2 * r.width(), c.y()) : c;
+        if (complete)
+            m_sound->playPage();
         m_anim.stop();
         m_anim.setStartValue(0.0);
         m_anim.setEndValue(1.0);

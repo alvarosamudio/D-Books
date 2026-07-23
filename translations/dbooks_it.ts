@@ -949,6 +949,14 @@
         <source>Notes exported to %1</source>
         <translation>Note esportate in %1</translation>
     </message>
+    <message>
+        <source>Paper sound</source>
+        <translation>Suono della carta</translation>
+    </message>
+    <message>
+        <source>Rustle of paper when a page turns</source>
+        <translation>Fruscio della carta quando si gira pagina</translation>
+    </message>
 </context>
 <context>
     <name>DBooks::PageProvider</name>

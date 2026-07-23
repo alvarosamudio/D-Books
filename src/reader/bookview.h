@@ -136,6 +136,7 @@ private:
     PageRef pageAt(const QPointF &pos, QRectF *rect) const;
 
     QPointer<PageProvider> m_provider;
+    class PageSound *m_sound = nullptr;
     QImage m_cover;
     QList<Highlight> m_marks;
     PageRef m_selRef;

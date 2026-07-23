@@ -588,6 +588,12 @@ const QHash<QString, Painter> &painters()
             k.line(5, 17, 5, 4.5);
             k.line(5, 4.5, 14, 4.5);
         });
+        m.insert(QStringLiteral("sound"), [](Pen &k) {
+            k.poly(QPolygonF{{3, 9.5}, {7, 9.5}, {12, 5}, {12, 19}, {7, 14.5}, {3, 14.5}}, true);
+            k.stroke();
+            k.p->drawArc(QRectF(10, 7.5, 7, 9), -60 * 16, 120 * 16);
+            k.p->drawArc(QRectF(10, 4, 11, 16), -60 * 16, 120 * 16);
+        });
         m.insert(QStringLiteral("close"), [](Pen &k) {
             k.line(6, 6, 18, 18, 2);
             k.line(18, 6, 6, 18, 2);

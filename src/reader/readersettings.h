@@ -24,6 +24,7 @@ struct ReaderSettings {
     bool justify = true;
     bool publisherStyles = false;
     bool invertFixedAtNight = false;
+    bool sound = true; // paper sound when pages turn
 
     QColor paper() const;
     QColor ink() const;

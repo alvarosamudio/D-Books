@@ -659,6 +659,15 @@ void MainWindow::buildReaderRibbon()
     }
     speed->setMenu(speedMenu);
     turnGroup->addSmall(speed, 2, 0, true);
+    QAction *sound = action(QStringLiteral("speed"), tr("Paper sound"), tr("Rustle of paper when a page turns"));
+    sound->setIcon(themeIcon(QStringLiteral("sound")));
+    sound->setCheckable(true);
+    sound->setChecked(m_settings.sound);
+    connect(sound, &QAction::toggled, this, [this](bool on) {
+        m_settings.sound = on;
+        applyReaderSettings();
+    });
+    turnGroup->addSmall(sound, 2, 1, true);
 
     RibbonGroup *paper = view->addGroup(tr("Paper"));
     auto *themes = new QActionGroup(this);

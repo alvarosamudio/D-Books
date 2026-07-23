@@ -949,6 +949,14 @@
         <source>Notes exported to %1</source>
         <translation>笔记已导出到 %1</translation>
     </message>
+    <message>
+        <source>Paper sound</source>
+        <translation>纸张声音</translation>
+    </message>
+    <message>
+        <source>Rustle of paper when a page turns</source>
+        <translation>翻页时的纸张沙沙声</translation>
+    </message>
 </context>
 <context>
     <name>DBooks::PageProvider</name>
