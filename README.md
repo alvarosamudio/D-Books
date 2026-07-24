@@ -16,7 +16,7 @@ italiano y francés).
   - Al abrirlo, la portada vuela al centro y se abre sobre su lomo.
   - Al cerrarlo, vuelve a su sitio en el estante.
 - **Estantes:** Todos los libros, Leyendo ahora, Sin empezar, Terminados, Favoritos y
-  colecciones propias.
+  colecciones propias. El panel lateral se puede contraer para dejar solo los iconos.
 - **Búsqueda y orden:**
   - La búsqueda mira título, autor, serie y etiquetas, sin distinguir acentos.
   - Se puede ordenar por título, autor, leídos recientemente o añadidos recientemente.
@@ -25,25 +25,35 @@ italiano y francés).
     desde el menú.
   - También se pueden arrastrar libros a la estantería.
 - **Datos de cada libro:** título, autores, serie, editorial, etiquetas, descripción,
-  colecciones y portada (propia o dibujada).
+  colecciones, tiempo leído y portada (propia, imagen elegida o encuadernación dibujada).
+- **Carpeta de la biblioteca:** los libros copiados a mano en ella se añaden solos al
+  arrancar. "Marcar como no leído" vuelve a empezar un libro.
 
 ## El lector
 
+- **Tapa dura:** un libro sin empezar se abre cerrado. Su portada es la tapa, que gira
+  rígida sobre el lomo hasta la guarda. Si se elige una tapa personalizada, la portada
+  original queda dentro como primera página.
 - **Libro abierto sobre la mesa:** a una o dos páginas, con tapas del color de la
   portada y cantos de papel que crecen o menguan según lo leído.
 - **Paso de página:**
   - **Hoja doblada:** la esquina se puede arrastrar con el ratón y la hoja se pliega
     mostrando su reverso. También se anima sola con las teclas, los clics o la rueda.
   - Otras opciones: deslizar, fundido o sin animación, en tres velocidades.
+  - Sonido de papel sintetizado, que se puede desactivar.
 - **Temas de papel:** Día, Sepia y Noche. En el tema Noche se pueden oscurecer también
   las páginas de PDF y cómics.
 - **Texto** (libros adaptables): fuente, tamaño, interlineado, márgenes, justificado y
   opción de mantener las fuentes del libro.
+- **Subrayados y notas:** al seleccionar texto se puede copiar, subrayar en cuatro colores
+  o anotar. La pestaña Notas los lista y los exporta a Markdown.
 - **Navegación:**
-  - Índice, marcadores, búsqueda con resaltado y enlaces internos.
+  - Índice, marcadores, búsqueda con resaltado y enlaces internos (también en PDF).
+  - Atrás y Adelante tras cada salto (Alt+flechas).
   - Barra de posición e ir a una página.
   - Pantalla completa (F11).
 - **Posición guardada:** al volver a abrir un libro, sigue en la misma página.
+- **Ritmo de lectura:** tiempo leído por libro y estimación del tiempo que falta.
 
 ## Formatos
 
@@ -77,6 +87,7 @@ Opcionales en tiempo de ejecución: `libarchive13`, `libdjvulibre21`, `7zip`.
 ```bash
 for l in es zh_CN pt it fr; do lupdate -no-obsolete -locations none src -ts translations/dbooks_$l.ts; done
 python3 translations/fill.py   # rellena los .ts desde la tabla del script
+# o todo junto: translations/update.sh
 ```
 
 ## Ayudas para desarrollo
@@ -91,6 +102,8 @@ python3 translations/fill.py   # rellena los .ts desde la tabla del script
 | `DBOOKS_RIBBON_TAB=<n>` | Muestra esa pestaña de la cinta |
 | `DBOOKS_CURL=<0..1>` | Congela el doblado de página en ese punto |
 | `DBOOKS_CURL_TOP=1` | Dobla desde la esquina superior |
+| `DBOOKS_BOARD=<0..1>` | Congela el giro de la tapa |
+| `DBOOKS_SELECT=x1,y1,x2,y2` | Arrastra sobre el texto de la página derecha |
 
 ## Estructura
 
