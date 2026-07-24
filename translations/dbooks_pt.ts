@@ -120,6 +120,14 @@
         <source>A cover chosen here becomes the hard cover of the book; its own cover stays inside as the first page.</source>
         <translation>A capa escolhida aqui passa a ser a capa dura do livro; a capa original fica dentro como primeira página.</translation>
     </message>
+    <message>
+        <source>Read for %1</source>
+        <translation>Lido durante %1</translation>
+    </message>
+    <message>
+        <source>Last read %1</source>
+        <translation>Última leitura: %1</translation>
+    </message>
 </context>
 <context>
     <name>DBooks::Formats::ChmBook</name>
@@ -249,6 +257,18 @@
     <message>
         <source>the file cannot be read</source>
         <translation>não é possível ler o ficheiro</translation>
+    </message>
+    <message>
+        <source>less than a minute</source>
+        <translation>menos de um minuto</translation>
+    </message>
+    <message>
+        <source>%1 min</source>
+        <translation>%1 min</translation>
+    </message>
+    <message>
+        <source>%1 h %2 min</source>
+        <translation>%1 h %2 min</translation>
     </message>
 </context>
 <context>
@@ -957,6 +977,10 @@
         <source>Rustle of paper when a page turns</source>
         <translation>Ruído do papel ao virar a página</translation>
     </message>
+    <message>
+        <source>about %1 left</source>
+        <translation>faltam cerca de %1</translation>
+    </message>
 </context>
 <context>
     <name>DBooks::PageProvider</name>
@@ -1079,6 +1103,10 @@
     <message>
         <source>%1% read</source>
         <translation>%1% lido</translation>
+    </message>
+    <message>
+        <source>read for %1</source>
+        <translation>lido durante %1</translation>
     </message>
 </context>
 <context>

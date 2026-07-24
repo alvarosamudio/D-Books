@@ -268,6 +268,13 @@ T = [
 ('Notes exported to %1', 'Notas exportadas a %1', '笔记已导出到 %1', 'Notas exportadas para %1', 'Note esportate in %1', 'Notes exportées dans %1'),
 ('Paper sound', 'Sonido de papel', '纸张声音', 'Som de papel', 'Suono della carta', 'Bruit du papier'),
 ('Rustle of paper when a page turns', 'Roce del papel al pasar la página', '翻页时的纸张沙沙声', 'Ruído do papel ao virar a página', 'Fruscio della carta quando si gira pagina', 'Froissement du papier quand la page tourne'),
+('less than a minute', 'menos de un minuto', '不到一分钟', 'menos de um minuto', 'meno di un minuto', 'moins d’une minute'),
+('%1 min', '%1 min', '%1 分钟', '%1 min', '%1 min', '%1 min'),
+('%1 h %2 min', '%1 h %2 min', '%1 小时 %2 分钟', '%1 h %2 min', '%1 h %2 min', '%1 h %2 min'),
+('read for %1', 'leído durante %1', '已读 %1', 'lido durante %1', 'letto per %1', 'lu pendant %1'),
+('Read for %1', 'Leído durante %1', '已阅读 %1', 'Lido durante %1', 'Letto per %1', 'Lu pendant %1'),
+('Last read %1', 'Última lectura: %1', '上次阅读：%1', 'Última leitura: %1', 'Ultima lettura: %1', 'Dernière lecture : %1'),
+('about %1 left', 'quedan unos %1', '约剩 %1', 'faltam cerca de %1', 'mancano circa %1', 'environ %1 restantes'),
 ]
 
 def main():

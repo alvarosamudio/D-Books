@@ -1194,6 +1194,10 @@ void MainWindow::openBook(const QString &id, bool animate)
     const bool closed = book.position.isEmpty();
     const QImage coverImage = Covers::forBook(book, int(900 * devicePixelRatioF()));
     m_view->setProvider(m_provider, board, book.position, coverImage, closed);
+    m_pendingSeconds = 0;
+    m_pendingPages = 0;
+    m_lastPosition.clear();
+    m_activity.start();
     m_view->setFocus();
 
     Book opened = book;
@@ -1267,7 +1271,29 @@ void MainWindow::onPageChanged()
     }
     if (m_view->isClosed())
         text = tr("Cover");
-    m_pageLabel->setText(QStringLiteral("%1 · %2%").arg(text).arg(qRound(progress * 100)));
+    // Reading time: what passed since the last page, unless it was a long pause.
+    const QString position = m_view->currentPosition();
+    if (m_activity.isValid() && !position.isEmpty() && position != m_lastPosition && !m_lastPosition.isEmpty()) {
+        const qint64 secs = m_activity.elapsed() / 1000;
+        if (secs <= 300) {
+            m_pendingSeconds += secs;
+            m_pendingPages += m_view->isTwoPages() ? 2 : 1;
+        }
+    }
+    if (position != m_lastPosition) {
+        m_lastPosition = position;
+        m_activity.restart();
+    }
+    QString left;
+    if (const Book *b = Library::instance()->find(m_bookId)) {
+        const qint64 seconds = b->readSeconds + m_pendingSeconds;
+        const int pages = b->pagesTurned + m_pendingPages;
+        if (pages >= 10 && total > 0 && number > 0) {
+            const double perPage = double(seconds) / pages;
+            left = QStringLiteral(" · ") + tr("about %1 left").arg(durationText(qint64(perPage * qMax(0, total - number))));
+        }
+    }
+    m_pageLabel->setText(QStringLiteral("%1 · %2%%3").arg(text).arg(qRound(progress * 100)).arg(left));
     const QString chapter = m_view->isClosed() ? QString() : m_provider->chapterTitle(cur);
     m_chapterLabel->setText(chapter);
     m_panel->setCurrentChapterTitle(chapter);
@@ -1299,6 +1325,10 @@ void MainWindow::saveProgress()
     copy.lastOpened = QDateTime::currentDateTime();
     if (!m_view->canGoNext())
         copy.finished = true;
+    copy.readSeconds += m_pendingSeconds;
+    copy.pagesTurned += m_pendingPages;
+    m_pendingSeconds = 0;
+    m_pendingPages = 0;
     Library::instance()->update(copy);
 }
 

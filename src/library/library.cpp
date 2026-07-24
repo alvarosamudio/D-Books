@@ -81,6 +81,8 @@ QJsonObject toJson(const Book &b)
     o[QStringLiteral("customCover")] = b.customCover;
     o[QStringLiteral("pages")] = b.pages;
     o[QStringLiteral("size")] = double(b.size);
+    o[QStringLiteral("readSeconds")] = double(b.readSeconds);
+    o[QStringLiteral("pagesTurned")] = b.pagesTurned;
     return o;
 }
 
@@ -141,6 +143,8 @@ Book fromJson(const QJsonObject &o)
     b.customCover = o.value(QStringLiteral("customCover")).toBool();
     b.pages = o.value(QStringLiteral("pages")).toInt();
     b.size = qint64(o.value(QStringLiteral("size")).toDouble());
+    b.readSeconds = qint64(o.value(QStringLiteral("readSeconds")).toDouble());
+    b.pagesTurned = o.value(QStringLiteral("pagesTurned")).toInt();
     return b;
 }
 
@@ -155,6 +159,16 @@ QString safeFileName(QString s)
 }
 
 } // namespace
+
+QString durationText(qint64 seconds)
+{
+    const qint64 minutes = (seconds + 30) / 60;
+    if (minutes < 1)
+        return QCoreApplication::translate("DBooks::Library", "less than a minute");
+    if (minutes < 60)
+        return QCoreApplication::translate("DBooks::Library", "%1 min").arg(minutes);
+    return QCoreApplication::translate("DBooks::Library", "%1 h %2 min").arg(minutes / 60).arg(minutes % 60);
+}
 
 QString fileHash(const QString &path)
 {

@@ -57,7 +57,12 @@ BookInfoDialog::BookInfoDialog(const Book &book, QWidget *parent)
     coverColumn->addStretch(1);
     auto *info = new QLabel(content);
     info->setWordWrap(true);
-    info->setText(QStringLiteral("%1 · %2").arg(book.format, QLocale().formattedDataSize(book.size)));
+    QString details = QStringLiteral("%1 · %2").arg(book.format, QLocale().formattedDataSize(book.size));
+    if (book.readSeconds >= 60)
+        details += QLatin1Char('\n') + tr("Read for %1").arg(durationText(book.readSeconds));
+    if (book.lastOpened.isValid())
+        details += QLatin1Char('\n') + tr("Last read %1").arg(QLocale().toString(book.lastOpened.date(), QLocale::ShortFormat));
+    info->setText(details);
     coverColumn->addWidget(info);
     row->addLayout(coverColumn);
 

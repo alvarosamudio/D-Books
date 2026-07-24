@@ -120,6 +120,14 @@
         <source>A cover chosen here becomes the hard cover of the book; its own cover stays inside as the first page.</source>
         <translation>此处选择的封面将成为图书的封皮；原封面会作为第一页保留在书内。</translation>
     </message>
+    <message>
+        <source>Read for %1</source>
+        <translation>已阅读 %1</translation>
+    </message>
+    <message>
+        <source>Last read %1</source>
+        <translation>上次阅读：%1</translation>
+    </message>
 </context>
 <context>
     <name>DBooks::Formats::ChmBook</name>
@@ -249,6 +257,18 @@
     <message>
         <source>the file cannot be read</source>
         <translation>无法读取文件</translation>
+    </message>
+    <message>
+        <source>less than a minute</source>
+        <translation>不到一分钟</translation>
+    </message>
+    <message>
+        <source>%1 min</source>
+        <translation>%1 分钟</translation>
+    </message>
+    <message>
+        <source>%1 h %2 min</source>
+        <translation>%1 小时 %2 分钟</translation>
     </message>
 </context>
 <context>
@@ -957,6 +977,10 @@
         <source>Rustle of paper when a page turns</source>
         <translation>翻页时的纸张沙沙声</translation>
     </message>
+    <message>
+        <source>about %1 left</source>
+        <translation>约剩 %1</translation>
+    </message>
 </context>
 <context>
     <name>DBooks::PageProvider</name>
@@ -1079,6 +1103,10 @@
     <message>
         <source>%1% read</source>
         <translation>已读 %1%</translation>
+    </message>
+    <message>
+        <source>read for %1</source>
+        <translation>已读 %1</translation>
     </message>
 </context>
 <context>

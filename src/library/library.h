@@ -63,6 +63,8 @@ struct Book {
     bool customCover = false;
     int pages = 0;        // fixed-layout page count, or chapters for others
     qint64 size = 0;
+    qint64 readSeconds = 0; // time spent reading
+    int pagesTurned = 0;    // pages read, for the reading pace
 
     QString authorText() const { return authors.join(QStringLiteral(", ")); }
     bool isNew() const { return !lastOpened.isValid(); }
@@ -129,6 +131,9 @@ private:
     QStringList m_importFailures;
     QStringList m_pending;
 };
+
+// "2 h 15 min", "40 min" or "less than a minute".
+QString durationText(qint64 seconds);
 
 // Stable hash of a file (size + first and last 256 KiB) to spot duplicates.
 QString fileHash(const QString &path);

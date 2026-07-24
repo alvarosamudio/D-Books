@@ -837,6 +837,8 @@ bool ShelfView::viewportEvent(QEvent *event)
         if (!b.series.isEmpty())
             tip += QStringLiteral("<br/><i>%1</i>").arg((b.seriesIndex > 0 ? QStringLiteral("%1 #%2").arg(b.series).arg(b.seriesIndex) : b.series).toHtmlEscaped());
         QString state = b.finished ? tr("Finished") : b.isNew() ? tr("Not started") : tr("%1% read").arg(qRound(b.progress * 100));
+        if (b.readSeconds >= 60)
+            state += QStringLiteral(" · ") + tr("read for %1").arg(durationText(b.readSeconds));
         tip += QStringLiteral("<br/><span style=\"color:gray\">%1 · %2</span>").arg(b.format, state);
         QToolTip::showText(he->globalPos(), tip, viewport());
         return true;

@@ -7,6 +7,7 @@
 #include "readersettings.h"
 #include "shelfview.h"
 
+#include <QElapsedTimer>
 #include <QPointer>
 
 #include <DMainWindow>
@@ -145,6 +146,12 @@ private:
     QString m_pendingOpenHash;
     QTimer *m_saveTimer = nullptr;
     bool m_ribbonWasCollapsed = false;
+    // Reading time not yet stored: active time between page turns (pauses
+    // longer than five minutes are not counted).
+    QElapsedTimer m_activity;
+    qint64 m_pendingSeconds = 0;
+    int m_pendingPages = 0;
+    QString m_lastPosition;
 };
 
 } // namespace DBooks
