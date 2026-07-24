@@ -443,12 +443,33 @@ Library::ImportResult Library::importOne(const QString &path, const QSet<QString
     return r;
 }
 
+int Library::syncLibraryFolder()
+{
+    QSet<QString> known;
+    for (const Book &b : std::as_const(m_books))
+        known.insert(QFileInfo(b.path).canonicalFilePath());
+    QStringList fresh;
+    QDirIterator it(libraryDirectory(), QDir::Files, QDirIterator::Subdirectories);
+    while (it.hasNext()) {
+        const QString f = it.next();
+        if (BookDocument::isSupported(f) && !known.contains(QFileInfo(f).canonicalFilePath()))
+            fresh << f;
+    }
+    if (fresh.isEmpty() || m_watcher.isRunning())
+        return 0;
+    m_nextQuiet = true;
+    importPaths(fresh);
+    return fresh.size();
+}
+
 void Library::importPaths(const QStringList &paths)
 {
     if (m_watcher.isRunning()) {
         m_pending << paths;
         return;
     }
+    m_quiet = m_nextQuiet;
+    m_nextQuiet = false;
     QStringList files;
     for (const QString &p : paths) {
         const QFileInfo fi(p);

@@ -275,6 +275,8 @@ T = [
 ('Read for %1', 'Leído durante %1', '已阅读 %1', 'Lido durante %1', 'Letto per %1', 'Lu pendant %1'),
 ('Last read %1', 'Última lectura: %1', '上次阅读：%1', 'Última leitura: %1', 'Ultima lettura: %1', 'Dernière lecture : %1'),
 ('about %1 left', 'quedan unos %1', '约剩 %1', 'faltam cerca de %1', 'mancano circa %1', 'environ %1 restantes'),
+('Look for new books in the library folder', 'Buscar libros nuevos en la carpeta de la biblioteca', '在图书馆文件夹中查找新书', 'Procurar livros novos na pasta da biblioteca', 'Cerca nuovi libri nella cartella della biblioteca', 'Chercher de nouveaux livres dans le dossier de la bibliothèque'),
+('No new books in the library folder.', 'No hay libros nuevos en la carpeta de la biblioteca.', '图书馆文件夹中没有新书。', 'Não há livros novos na pasta da biblioteca.', 'Nessun nuovo libro nella cartella della biblioteca.', 'Aucun nouveau livre dans le dossier de la bibliothèque.'),
 ]
 
 def main():

@@ -134,11 +134,14 @@ MainWindow::MainWindow()
     connect(lib, &Library::importFinished, this, [this](int added, int duplicates, const QStringList &failures) {
         m_importSpinner->stop();
         m_importSpinner->hide();
+        // The quiet check of the library folder only speaks when it found books.
+        const bool quiet = Library::instance()->isQuietImport();
         QString text = tr("%n book(s) added to the library.", nullptr, added);
-        if (duplicates > 0)
+        if (duplicates > 0 && !quiet)
             text += QLatin1Char(' ') + tr("%n already there.", nullptr, duplicates);
-        DMessageManager::instance()->sendMessage(this, themeIcon(QStringLiteral("library")), text);
-        if (!failures.isEmpty()) {
+        if (!quiet || added > 0)
+            DMessageManager::instance()->sendMessage(this, themeIcon(QStringLiteral("library")), text);
+        if (!failures.isEmpty() && !quiet) {
             DDialog dlg(this);
             dlg.setIcon(themeIcon(QStringLiteral("info")));
             dlg.setTitle(tr("Some files could not be added"));
@@ -160,6 +163,8 @@ MainWindow::MainWindow()
 
     QSettings s;
     restoreGeometry(s.value(QStringLiteral("window/geometry")).toByteArray());
+    // Books copied into the library folder by hand join the shelves.
+    QTimer::singleShot(1500, this, [] { Library::instance()->syncLibraryFolder(); });
     if (!s.contains(QStringLiteral("window/geometry")))
         resize(1280, 820);
     refreshShelf();
@@ -831,6 +836,10 @@ void MainWindow::buildMenu()
     copy->setCheckable(true);
     copy->setChecked(Library::copiesIntoLibrary());
     connect(copy, &QAction::toggled, this, [](bool on) { Library::setCopiesIntoLibrary(on); });
+    menu->addAction(themeIcon(QStringLiteral("refresh")), tr("Look for new books in the library folder"), this, [this] {
+        if (Library::instance()->syncLibraryFolder() == 0)
+            DMessageManager::instance()->sendMessage(this, themeIcon(QStringLiteral("library")), tr("No new books in the library folder."));
+    });
     menu->addAction(themeIcon(QStringLiteral("folder-open")), tr("Open the library folder"), this,
                     [] { QDesktopServices::openUrl(QUrl::fromLocalFile(libraryDirectory())); });
     menu->addAction(themeIcon(QStringLiteral("folder-open")), tr("Change the library folder…"), this, [this] {

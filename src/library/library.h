@@ -95,6 +95,11 @@ public:
     // Imports files (folders are scanned); duplicates are skipped.
     void importPaths(const QStringList &paths);
     bool isImporting() const { return m_watcher.isRunning(); }
+    // Books put into the library folder by hand (not in the index yet);
+    // returns how many are being added.
+    int syncLibraryFolder();
+    // The running import was started by syncLibraryFolder().
+    bool isQuietImport() const { return m_quiet; }
     // Whether imported books are copied into the library folder.
     static bool copiesIntoLibrary();
     static void setCopiesIntoLibrary(bool copy);
@@ -130,6 +135,8 @@ private:
     int m_importDuplicates = 0;
     QStringList m_importFailures;
     QStringList m_pending;
+    bool m_quiet = false;
+    bool m_nextQuiet = false;
 };
 
 // "2 h 15 min", "40 min" or "less than a minute".

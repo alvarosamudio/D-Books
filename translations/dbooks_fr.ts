@@ -981,6 +981,14 @@
         <source>about %1 left</source>
         <translation>environ %1 restantes</translation>
     </message>
+    <message>
+        <source>Look for new books in the library folder</source>
+        <translation>Chercher de nouveaux livres dans le dossier de la bibliothèque</translation>
+    </message>
+    <message>
+        <source>No new books in the library folder.</source>
+        <translation>Aucun nouveau livre dans le dossier de la bibliothèque.</translation>
+    </message>
 </context>
 <context>
     <name>DBooks::PageProvider</name>
