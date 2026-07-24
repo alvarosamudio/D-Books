@@ -1167,6 +1167,14 @@
         <source>Collections</source>
         <translation>Raccolte</translation>
     </message>
+    <message>
+        <source>Show the names of the shelves</source>
+        <translation>Mostra i nomi degli scaffali</translation>
+    </message>
+    <message>
+        <source>Show only the icons</source>
+        <translation>Mostra solo le icone</translation>
+    </message>
 </context>
 <context>
     <name>DBooks::Wood</name>

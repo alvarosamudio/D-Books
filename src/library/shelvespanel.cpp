@@ -4,7 +4,10 @@
 #include "library.h"
 
 #include <QLabel>
+#include <QHBoxLayout>
 #include <QListWidget>
+#include <QSettings>
+#include <QVariantAnimation>
 #include <QMenu>
 #include <QPainter>
 #include <QStyledItemDelegate>
@@ -28,10 +31,13 @@ class ShelfDelegate : public QStyledItemDelegate
 {
 public:
     using QStyledItemDelegate::QStyledItemDelegate;
+    bool compact = false;
 
     QSize sizeHint(const QStyleOptionViewItem &option, const QModelIndex &index) const override
     {
-        return QSize(option.rect.width(), index.data(HeaderRole).toBool() ? 30 : 36);
+        if (index.data(HeaderRole).toBool())
+            return QSize(option.rect.width(), compact ? 14 : 30);
+        return QSize(option.rect.width(), 36);
     }
 
     void paint(QPainter *p, const QStyleOptionViewItem &option, const QModelIndex &index) const override
@@ -40,6 +46,14 @@ public:
         p->setRenderHint(QPainter::Antialiasing);
         const QRect r = option.rect.adjusted(6, 1, -6, -1);
         const QPalette &pal = option.palette;
+        if (index.data(HeaderRole).toBool() && compact) {
+            // Sections become thin rules in the narrow panel.
+            QColor c = pal.color(QPalette::WindowText);
+            c.setAlphaF(0.2f);
+            p->fillRect(QRectF(r.left() + 6, r.center().y(), r.width() - 12, 1), c);
+            p->restore();
+            return;
+        }
         if (index.data(HeaderRole).toBool()) {
             QFont f = option.font;
             f.setPixelSize(11);
@@ -64,11 +78,16 @@ public:
         }
         const QColor text = selected ? pal.color(QPalette::HighlightedText) : pal.color(QPalette::WindowText);
         const QIcon icon = index.data(Qt::DecorationRole).value<QIcon>();
-        const QRect iconRect(r.left() + 10, r.center().y() - 9, 18, 18);
+        const QRect iconRect = compact ? QRect(r.center().x() - 9, r.center().y() - 9, 18, 18)
+                                       : QRect(r.left() + 10, r.center().y() - 9, 18, 18);
         if (selected)
             themeIcon(index.data(Qt::UserRole + 4).toString(), text).paint(p, iconRect);
         else
             icon.paint(p, iconRect);
+        if (compact) {
+            p->restore();
+            return;
+        }
         p->setPen(text);
         p->setFont(option.font);
         const QString count = index.data(CountRole).toString();
@@ -88,8 +107,14 @@ public:
 ShelvesPanel::ShelvesPanel(QWidget *parent)
     : QWidget(parent)
     , m_list(new QListWidget(this))
+    , m_toggle(new QToolButton(this))
+    , m_add(new QToolButton(this))
+    , m_widthAnim(new QVariantAnimation(this))
 {
     setFixedWidth(220);
+    m_widthAnim->setDuration(180);
+    m_widthAnim->setEasingCurve(QEasingCurve::OutCubic);
+    connect(m_widthAnim, &QVariantAnimation::valueChanged, this, [this](const QVariant &v) { setFixedWidth(v.toInt()); });
     auto *layout = new QVBoxLayout(this);
     layout->setContentsMargins(6, 10, 6, 8);
     layout->setSpacing(6);
@@ -101,9 +126,23 @@ ShelvesPanel::ShelvesPanel(QWidget *parent)
     m_list->setAutoFillBackground(false);
     m_list->setContextMenuPolicy(Qt::CustomContextMenu);
     m_list->setAccessibleName(tr("Shelves"));
+    // Button that folds the panel down to its icons.
+    m_toggle->setAutoRaise(true);
+    m_toggle->setIconSize(QSize(18, 18));
+    m_toggle->setFixedSize(32, 30);
+    m_toggle->setIcon(themeIcon(QStringLiteral("sidebar")));
+    auto *top = new QHBoxLayout;
+    top->setContentsMargins(4, 0, 4, 0);
+    top->addWidget(m_toggle);
+    top->addStretch(1);
+    layout->addLayout(top);
+    connect(m_toggle, &QToolButton::clicked, this, [this] {
+        setCompact(!m_compact);
+        QSettings().setValue(QStringLiteral("shelf/compactPanel"), m_compact);
+    });
     layout->addWidget(m_list, 1);
 
-    auto *add = new QToolButton(this);
+    auto *add = m_add;
     add->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
     add->setAutoRaise(true);
     add->setIcon(themeIcon(QStringLiteral("collection")));
@@ -126,6 +165,29 @@ ShelvesPanel::ShelvesPanel(QWidget *parent)
         menu.exec(m_list->viewport()->mapToGlobal(pos));
     });
     refresh();
+    setCompact(QSettings().value(QStringLiteral("shelf/compactPanel"), false).toBool(), false);
+}
+
+void ShelvesPanel::setCompact(bool compact, bool animate)
+{
+    m_compact = compact;
+    static_cast<ShelfDelegate *>(m_list->itemDelegate())->compact = compact;
+    m_add->setToolButtonStyle(compact ? Qt::ToolButtonIconOnly : Qt::ToolButtonTextBesideIcon);
+    m_add->setToolTip(compact ? m_add->text() : QString());
+    m_toggle->setToolTip(compact ? tr("Show the names of the shelves") : tr("Show only the icons"));
+    m_toggle->setAccessibleName(m_toggle->toolTip());
+    m_list->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    m_list->doItemsLayout();
+    m_list->viewport()->update();
+    const int target = compact ? 58 : 220;
+    if (animate) {
+        m_widthAnim->stop();
+        m_widthAnim->setStartValue(width());
+        m_widthAnim->setEndValue(target);
+        m_widthAnim->start();
+    } else {
+        setFixedWidth(target);
+    }
 }
 
 void ShelvesPanel::refresh()
@@ -153,6 +215,7 @@ void ShelvesPanel::refresh()
         item->setData(CountRole, count);
         item->setData(Qt::UserRole + 4, icon);
         item->setData(Qt::UserRole + 5, collection);
+        item->setToolTip(QStringLiteral("%1 (%2)").arg(text).arg(count));
         if (shelf == m_shelf && collection == m_collection)
             m_list->setCurrentItem(item);
     };

@@ -594,6 +594,13 @@ const QHash<QString, Painter> &painters()
             k.p->drawArc(QRectF(10, 7.5, 7, 9), -60 * 16, 120 * 16);
             k.p->drawArc(QRectF(10, 4, 11, 16), -60 * 16, 120 * 16);
         });
+        m.insert(QStringLiteral("sidebar"), [](Pen &k) {
+            k.rect(3, 4, 18, 16, 2);
+            k.line(9, 4, 9, 20, 1.5);
+            k.line(5, 8, 7, 8, 1.3);
+            k.line(5, 11, 7, 11, 1.3);
+            k.line(5, 14, 7, 14, 1.3);
+        });
         m.insert(QStringLiteral("close"), [](Pen &k) {
             k.line(6, 6, 18, 18, 2);
             k.line(18, 6, 6, 18, 2);

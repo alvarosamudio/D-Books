@@ -277,6 +277,8 @@ T = [
 ('about %1 left', 'quedan unos %1', '约剩 %1', 'faltam cerca de %1', 'mancano circa %1', 'environ %1 restantes'),
 ('Look for new books in the library folder', 'Buscar libros nuevos en la carpeta de la biblioteca', '在图书馆文件夹中查找新书', 'Procurar livros novos na pasta da biblioteca', 'Cerca nuovi libri nella cartella della biblioteca', 'Chercher de nouveaux livres dans le dossier de la bibliothèque'),
 ('No new books in the library folder.', 'No hay libros nuevos en la carpeta de la biblioteca.', '图书馆文件夹中没有新书。', 'Não há livros novos na pasta da biblioteca.', 'Nessun nuovo libro nella cartella della biblioteca.', 'Aucun nouveau livre dans le dossier de la bibliothèque.'),
+('Show the names of the shelves', 'Mostrar los nombres de los estantes', '显示书架名称', 'Mostrar os nomes das prateleiras', 'Mostra i nomi degli scaffali', 'Afficher le nom des étagères'),
+('Show only the icons', 'Mostrar solo los iconos', '仅显示图标', 'Mostrar só os ícones', 'Mostra solo le icone', 'N’afficher que les icônes'),
 ]
 
 def main():

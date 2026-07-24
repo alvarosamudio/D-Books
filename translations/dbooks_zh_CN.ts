@@ -1167,6 +1167,14 @@
         <source>Collections</source>
         <translation>收藏集</translation>
     </message>
+    <message>
+        <source>Show the names of the shelves</source>
+        <translation>显示书架名称</translation>
+    </message>
+    <message>
+        <source>Show only the icons</source>
+        <translation>仅显示图标</translation>
+    </message>
 </context>
 <context>
     <name>DBooks::Wood</name>

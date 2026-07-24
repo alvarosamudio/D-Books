@@ -7,6 +7,8 @@
 
 class QListWidget;
 class QListWidgetItem;
+class QToolButton;
+class QVariantAnimation;
 
 namespace DBooks {
 
@@ -20,6 +22,9 @@ public:
 
     Shelf shelf() const { return m_shelf; }
     QString collection() const { return m_collection; }
+    // Narrow panel showing only the icons.
+    void setCompact(bool compact, bool animate = true);
+    bool isCompact() const { return m_compact; }
     // Recounts and rebuilds the list from the library.
     void refresh();
 
@@ -36,6 +41,10 @@ private:
     void onCurrentChanged(QListWidgetItem *item);
 
     QListWidget *m_list;
+    QToolButton *m_toggle;
+    QToolButton *m_add;
+    QVariantAnimation *m_widthAnim;
+    bool m_compact = false;
     Shelf m_shelf = All;
     QString m_collection;
     bool m_rebuilding = false;
