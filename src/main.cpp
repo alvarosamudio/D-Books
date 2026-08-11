@@ -50,7 +50,7 @@ int main(int argc, char *argv[])
                 int links = 0;
                 for (int i = 0; i < qMin(doc->pageCount(), 20); ++i)
                     for (const PageLink &l : doc->links(i))
-                        out << "  link p" << i << " " << (l.page >= 0 ? QStringLiteral("-> page %1").arg(l.page) : l.url) << Qt::endl, ++links;
+                        out << "  link p" << i << " " << (l.page >= 0 ? QStringLiteral("-> page %1").arg(l.page) : l.url) << " at " << l.area.x() << "," << l.area.y() << " " << l.area.width() << "x" << l.area.height() << Qt::endl, ++links;
                 out << "links (first 20 pages): " << links << Qt::endl;
             }
             if (doc->chapterCount() > 0)

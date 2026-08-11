@@ -129,6 +129,17 @@ void BookView::setProvider(PageProvider *provider, const QColor &boardColor, con
     applyPageSize();
     // Developer aid: DBOOKS_SELECT=x1,y1,x2,y2 (fractions of the right page)
     // drags the mouse over the text a moment after opening.
+    // DBOOKS_CLICK=x,y clicks there (fractions of the right page).
+    const QStringList click = qEnvironmentVariable("DBOOKS_CLICK").split(QLatin1Char(','));
+    if (click.size() == 2) {
+        QTimer::singleShot(1200, this, [this, click] {
+            const QPointF a(m_rightRect.left() + click[0].toDouble() * m_rightRect.width(), m_rightRect.top() + click[1].toDouble() * m_rightRect.height());
+            QMouseEvent press(QEvent::MouseButtonPress, a, mapToGlobal(a), Qt::LeftButton, Qt::LeftButton, Qt::NoModifier);
+            mousePressEvent(&press);
+            QMouseEvent release(QEvent::MouseButtonRelease, a, mapToGlobal(a), Qt::LeftButton, Qt::NoButton, Qt::NoModifier);
+            mouseReleaseEvent(&release);
+        });
+    }
     const QStringList sel = qEnvironmentVariable("DBOOKS_SELECT").split(QLatin1Char(','));
     if (sel.size() == 4) {
         QTimer::singleShot(1200, this, [this, sel] {
