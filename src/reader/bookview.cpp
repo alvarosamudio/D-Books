@@ -896,6 +896,13 @@ void BookView::paintEvent(QPaintEvent *)
 void BookView::paintBoard(QPainter &p, qreal open)
 {
     const qreal w = m_rightRect.width(), h = m_rightRect.height();
+    // The view draws back a little while the board is up, so the rising
+    // edge (closer to the reader, so larger) stays inside the window.
+    const qreal zoomOut = 1 - 0.12 * std::sin(M_PI * open);
+    p.save();
+    p.translate(rect().center());
+    p.scale(zoomOut, zoomOut);
+    p.translate(-rect().center());
     // The closed book sits in the middle and slides to its place as it opens.
     const qreal dx = m_two ? -w / 2 * (1 - open) : 0;
     const QRectF page = m_rightRect.translated(dx, 0);
@@ -928,18 +935,19 @@ void BookView::paintBoard(QPainter &p, qreal open)
         p.fillRect(page, shade);
     }
 
-    // The board, turned by open * 180 degrees around the spine.
-    const qreal angle = -180.0 * open;
+    // The board, turned by open * 180 degrees around the spine; its free edge
+    // lifts towards the reader (it looks larger while it rises).
+    const qreal angle = 180.0 * open;
     QTransform t;
     t.translate(spine, page.center().y());
-    t.rotate(angle, Qt::YAxis, 3.2 * w);
+    t.rotate(angle, Qt::YAxis, 6 * w);
     t.translate(0, -(h / 2 + over));
     p.save();
     p.setTransform(t, true);
     const QRectF board(0, 0, w + 6, h + 2 * over);
     QPainterPath shape;
     shape.addRoundedRect(board, 5, 5);
-    if (angle > -90) {
+    if (angle < 90) {
         // Front: the cover picture, filling the board.
         p.setClipPath(shape);
         p.fillRect(board, m_board);
@@ -974,6 +982,7 @@ void BookView::paintBoard(QPainter &p, qreal open)
     p.setPen(QPen(QColor(0, 0, 0, 110), 1));
     p.setBrush(Qt::NoBrush);
     p.drawPath(shape);
+    p.restore();
     p.restore();
 }
 

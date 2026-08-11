@@ -75,14 +75,15 @@ void OpenAnimation::paintEvent(QPaintEvent *)
     gutter.setColorAt(1, QColor(0, 0, 0, 0));
     p.fillRect(r, gutter);
     // The cover turning around the spine (left edge), in perspective.
-    const qreal angle = -175.0 * swing;
+    // Positive: the free edge of the cover comes towards the viewer.
+    const qreal angle = 175.0 * swing;
     QTransform t;
     t.translate(r.left(), r.center().y());
-    t.rotate(angle, Qt::YAxis, 2.6 * r.width());
+    t.rotate(angle, Qt::YAxis, 6 * r.width());
     t.translate(0, -r.height() / 2);
     p.setTransform(t);
     const QRectF local(0, 0, r.width(), r.height());
-    if (angle > -90) {
+    if (angle < 90) {
         p.drawPixmap(local, m_cover, QRectF());
         QColor shade(0, 0, 0, int(140 * swing));
         p.fillRect(local, shade);
