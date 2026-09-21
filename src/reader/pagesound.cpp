@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "pagesound.h"
 
+#include <QDebug>
 #include <QDir>
 #include <QFile>
 #include <QRandomGenerator>
@@ -113,6 +114,14 @@ PageSound::PageSound(QObject *parent)
     m_cover = new QSoundEffect(this);
     m_cover->setSource(writeSound(QStringLiteral("cover.wav"), knock()));
     m_cover->setVolume(0.6f);
+    // Report sounds the audio system cannot load (the reader works without them).
+    for (QSoundEffect *e : {m_page[0], m_page[1], m_page[2], m_cover})
+        connect(e, &QSoundEffect::statusChanged, this, [e] {
+            if (e->status() == QSoundEffect::Error)
+                qWarning() << "D-Books: sound could not be loaded:" << e->source().toLocalFile();
+            else if (e->status() == QSoundEffect::Ready && qEnvironmentVariableIsSet("DBOOKS_SOUND_DEBUG"))
+                qInfo() << "D-Books: sound ready:" << e->source().fileName();
+        });
 }
 
 void PageSound::playPage()
