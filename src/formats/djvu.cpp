@@ -23,7 +23,7 @@ struct Ddjvu {
     void *(*contextCreate)(const char *) = nullptr;
     void (*contextRelease)(void *) = nullptr;
     void *(*documentCreate)(void *, const char *, int) = nullptr;
-    void (*documentRelease)(void *) = nullptr;
+    void (*jobRelease)(void *) = nullptr; // documents and pages are released as jobs
     void *(*documentJob)(void *) = nullptr;
     int (*jobStatus)(void *) = nullptr;
     void *(*messageWait)(void *) = nullptr;
@@ -33,7 +33,6 @@ struct Ddjvu {
     int (*pageInfo)(void *, int, DdjvuPageInfo *, unsigned int) = nullptr;
     void *(*pageCreate)(void *, int) = nullptr;
     void *(*pageJob)(void *) = nullptr;
-    void (*pageRelease)(void *) = nullptr;
     int (*pageRender)(void *, int, const DdjvuRect *, const DdjvuRect *, const void *, unsigned long, char *) = nullptr;
     void *(*formatCreate)(int, int, unsigned int *) = nullptr;
     void (*formatRowOrder)(void *, int) = nullptr;
@@ -52,7 +51,7 @@ struct Ddjvu {
             d.contextCreate = reinterpret_cast<decltype(d.contextCreate)>(r("ddjvu_context_create"));
             d.contextRelease = reinterpret_cast<decltype(d.contextRelease)>(r("ddjvu_context_release"));
             d.documentCreate = reinterpret_cast<decltype(d.documentCreate)>(r("ddjvu_document_create_by_filename_utf8"));
-            d.documentRelease = reinterpret_cast<decltype(d.documentRelease)>(r("ddjvu_document_release"));
+            d.jobRelease = reinterpret_cast<decltype(d.jobRelease)>(r("ddjvu_job_release"));
             d.documentJob = reinterpret_cast<decltype(d.documentJob)>(r("ddjvu_document_job"));
             d.jobStatus = reinterpret_cast<decltype(d.jobStatus)>(r("ddjvu_job_status"));
             d.messageWait = reinterpret_cast<decltype(d.messageWait)>(r("ddjvu_message_wait"));
@@ -62,15 +61,14 @@ struct Ddjvu {
             d.pageInfo = reinterpret_cast<decltype(d.pageInfo)>(r("ddjvu_document_get_pageinfo_imp"));
             d.pageCreate = reinterpret_cast<decltype(d.pageCreate)>(r("ddjvu_page_create_by_pageno"));
             d.pageJob = reinterpret_cast<decltype(d.pageJob)>(r("ddjvu_page_job"));
-            d.pageRelease = reinterpret_cast<decltype(d.pageRelease)>(r("ddjvu_page_release"));
             d.pageRender = reinterpret_cast<decltype(d.pageRender)>(r("ddjvu_page_render"));
             d.formatCreate = reinterpret_cast<decltype(d.formatCreate)>(r("ddjvu_format_create"));
             d.formatRowOrder = reinterpret_cast<decltype(d.formatRowOrder)>(r("ddjvu_format_set_row_order"));
             d.formatYDirection = reinterpret_cast<decltype(d.formatYDirection)>(r("ddjvu_format_set_y_direction"));
             d.formatRelease = reinterpret_cast<decltype(d.formatRelease)>(r("ddjvu_format_release"));
-            d.ok = d.contextCreate && d.contextRelease && d.documentCreate && d.documentRelease && d.documentJob
+            d.ok = d.contextCreate && d.contextRelease && d.documentCreate && d.jobRelease && d.documentJob
                    && d.jobStatus && d.messageWait && d.messagePeek && d.messagePop && d.pageNum && d.pageInfo
-                   && d.pageCreate && d.pageJob && d.pageRelease && d.pageRender && d.formatCreate
+                   && d.pageCreate && d.pageJob && d.pageRender && d.formatCreate
                    && d.formatRowOrder && d.formatYDirection && d.formatRelease;
             return d;
         }();
@@ -91,7 +89,7 @@ public:
     {
         const Ddjvu &d = Ddjvu::get();
         if (m_doc)
-            d.documentRelease(m_doc);
+            d.jobRelease(d.documentJob(m_doc)); // ddjvu_document_release is a macro
         if (m_ctx)
             d.contextRelease(m_ctx);
     }
@@ -141,7 +139,7 @@ public:
         if (!page)
             return {};
         if (!waitFor([&] { return d.jobStatus(d.pageJob(page)); })) {
-            d.pageRelease(page);
+            d.jobRelease(d.pageJob(page));
             return {};
         }
         const QSize target = m_sizes.value(index).toSize().scaled(size, Qt::KeepAspectRatio);
@@ -153,7 +151,7 @@ public:
         const bool ok = d.pageRender(page, kRenderColor, &rect, &rect, fmt, img.bytesPerLine(),
                                      reinterpret_cast<char *>(img.bits()));
         d.formatRelease(fmt);
-        d.pageRelease(page);
+        d.jobRelease(d.pageJob(page));
         if (!ok)
             img.fill(Qt::white);
         return img.convertToFormat(QImage::Format_ARGB32_Premultiplied);
