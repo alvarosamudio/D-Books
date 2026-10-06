@@ -722,9 +722,19 @@ private:
     {
         if (m_busy)
             return;
-        for (int ch = 0; ch < m_counts.size(); ++ch) {
-            if (m_counts.at(ch) >= 0)
-                continue;
+        // Several small chapters per tick, within a few milliseconds, so the
+        // window keeps responding while long books are counted.
+        QElapsedTimer budget;
+        budget.start();
+        int ch = 0;
+        while (budget.elapsed() < 12) {
+            while (ch < m_counts.size() && m_counts.at(ch) >= 0)
+                ++ch;
+            if (ch >= m_counts.size()) {
+                m_paginate.stop();
+                Q_EMIT countChanged();
+                return;
+            }
             if (m_docs.count(ch) == 0) {
                 // Count without keeping the document (unless it is cached already).
                 auto d = build(ch);
@@ -732,10 +742,7 @@ private:
             } else {
                 m_counts[ch] = qMax(1, m_docs.at(ch)->pageCount());
             }
-            return;
         }
-        m_paginate.stop();
-        Q_EMIT countChanged();
     }
 
     QImage render(PageRef ref, const QSize &px)

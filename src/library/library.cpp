@@ -433,9 +433,18 @@ Library::ImportResult Library::importOne(const QString &path, const QSet<QString
         QString base = safeFileName(b.authors.isEmpty() ? b.title : b.authors.first() + QStringLiteral(" - ") + b.title);
         const QString suffix = fi.fileName().toLower().endsWith(QLatin1String(".fb2.zip")) ? QStringLiteral("fb2.zip") : fi.suffix();
         QString target = QStringLiteral("%1/%2.%3").arg(libraryDir, base, suffix);
-        for (int n = 2; QFile::exists(target); ++n)
+        // An identical copy left by an interrupted import is used again.
+        bool reuse = false;
+        for (int n = 2; QFile::exists(target); ++n) {
+            if (fileHash(target) == hash) {
+                reuse = true;
+                break;
+            }
             target = QStringLiteral("%1/%2 (%3).%4").arg(libraryDir, base).arg(n).arg(suffix);
-        if (QFile::copy(path, target)) {
+        }
+        if (reuse) {
+            b.path = target;
+        } else if (QFile::copy(path, target)) {
             b.path = target;
             r.copied = true;
         }
