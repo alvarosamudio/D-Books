@@ -3,6 +3,7 @@
 
 #include <QAbstractTextDocumentLayout>
 #include <QCoreApplication>
+#include <QElapsedTimer>
 #include <QMutex>
 #include <QPainter>
 #include <QRandomGenerator>
@@ -576,16 +577,35 @@ private:
         const QRectF content = contentRect();
         d->setDocumentMargin(0);
         d->setPageSize(content.size());
-        d->setHtml(cleanHtml(m_doc->chapterHtml(ch), keep));
+        QElapsedTimer clock;
+        clock.start();
+        const QString html = cleanHtml(m_doc->chapterHtml(ch), keep);
+        const qint64 tClean = clock.restart();
+        d->setHtml(html);
+        const qint64 tSet = clock.restart();
         normalize(d.get(), content.size());
+        const qint64 tNorm = clock.restart();
+        if (qEnvironmentVariableIsSet("DBOOKS_PROFILE") && tClean + tSet + tNorm > 30)
+            qInfo() << "D-Books: chapter" << ch << "chars" << html.size() << "clean" << tClean << "setHtml" << tSet << "normalize" << tNorm;
         return d;
     }
 
     // Applies the reading settings on top of the book's own formatting.
     void normalize(QTextDocument *d, const QSizeF &content) const
     {
-        QTextCursor cursor(d);
-        cursor.beginEditBlock();
+        // First collect the changes, then apply them: changing a fragment
+        // while iterating splits and merges fragments under the iterator.
+        struct BlockChange {
+            int position;
+            QTextBlockFormat format;
+        };
+        struct CharChange {
+            int from;
+            int to;
+            QTextCharFormat format;
+        };
+        QList<BlockChange> blocks;
+        QList<CharChange> chars;
         const QColor ink = m_settings.ink();
         const QColor link = m_settings.link();
         for (QTextBlock block = d->begin(); block.isValid(); block = block.next()) {
@@ -595,8 +615,7 @@ private:
                 bf.clearBackground();
                 changed = true;
             }
-            const bool heading = bf.headingLevel() > 0;
-            if (!heading) {
+            if (bf.headingLevel() == 0) {
                 bf.setLineHeight(m_settings.lineHeight * 100, QTextBlockFormat::ProportionalHeight);
                 changed = true;
                 const Qt::Alignment a = bf.alignment() & Qt::AlignHorizontal_Mask;
@@ -605,18 +624,14 @@ private:
                 else if (!m_settings.justify && a == Qt::AlignJustify)
                     bf.setAlignment(Qt::AlignLeft);
             }
-            if (changed) {
-                QTextCursor bc(block);
-                bc.setBlockFormat(bf);
-            }
+            if (changed)
+                blocks << BlockChange{block.position(), bf};
             for (auto it = block.begin(); !it.atEnd(); ++it) {
                 const QTextFragment frag = it.fragment();
                 if (!frag.isValid())
                     continue;
-                QTextCharFormat cf = frag.charFormat();
-                QTextCursor fc(d);
-                fc.setPosition(frag.position());
-                fc.setPosition(frag.position() + frag.length(), QTextCursor::KeepAnchor);
+                const QTextCharFormat cf = frag.charFormat();
+                const int from = frag.position(), to = frag.position() + frag.length();
                 if (cf.isImageFormat()) {
                     QTextImageFormat img = cf.toImageFormat();
                     const QImage pic = d->resource(QTextDocument::ImageResource, QUrl(img.name())).value<QImage>();
@@ -633,14 +648,11 @@ private:
                         fit = natural.scaled(content.width(), content.height() * 0.96, Qt::KeepAspectRatio);
                     img.setWidth(fit.width());
                     img.setHeight(fit.height());
-                    fc.setCharFormat(img);
+                    chars << CharChange{from, to, img};
                     continue;
                 }
                 QTextCharFormat nf = cf;
-                if (cf.isAnchor() && !cf.anchorHref().isEmpty())
-                    nf.setForeground(link);
-                else
-                    nf.setForeground(ink);
+                nf.setForeground(cf.isAnchor() && !cf.anchorHref().isEmpty() ? link : ink);
                 nf.clearBackground();
                 if (!m_settings.publisherStyles) {
                     nf.clearProperty(QTextFormat::FontFamilies);
@@ -649,8 +661,20 @@ private:
                     nf.clearProperty(QTextFormat::FontStyleHint);
                 }
                 if (nf != cf)
-                    fc.setCharFormat(nf);
+                    chars << CharChange{from, to, nf};
             }
+        }
+        // Formats only change, never the text, so the positions stay valid.
+        QTextCursor cursor(d);
+        cursor.beginEditBlock();
+        for (const BlockChange &c : std::as_const(blocks)) {
+            cursor.setPosition(c.position);
+            cursor.setBlockFormat(c.format);
+        }
+        for (const CharChange &c : std::as_const(chars)) {
+            cursor.setPosition(c.from);
+            cursor.setPosition(c.to, QTextCursor::KeepAnchor);
+            cursor.setCharFormat(c.format);
         }
         cursor.endEditBlock();
     }

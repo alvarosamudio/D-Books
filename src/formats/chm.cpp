@@ -49,6 +49,12 @@ public:
             *error = tr("The CHM book has no pages.");
             return false;
         }
+        // The title of the first page names the book.
+        static const QRegularExpression title(QStringLiteral("<title[^>]*>(.*?)</title>"),
+                                              QRegularExpression::CaseInsensitiveOption | QRegularExpression::DotMatchesEverythingOption);
+        const auto m = title.match(chapterHtml(0));
+        if (m.hasMatch())
+            m_meta.title = plainText(m.captured(1));
         return true;
     }
 
