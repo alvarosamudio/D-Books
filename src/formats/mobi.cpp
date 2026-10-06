@@ -262,7 +262,10 @@ public:
             m_chapters << QString();
         for (int i = 0; i < m_chapters.size(); ++i)
             m_chapterNames << QStringLiteral("part%1").arg(i);
-        buildHeadingToc();
+        if (m_tocFilepos >= 0)
+            buildTocFromContentsPage();
+        if (m_toc.isEmpty())
+            buildHeadingToc();
         return true;
     }
 
@@ -406,6 +409,17 @@ private:
 
     void buildMobi(QString html, bool utf8)
     {
+        // <guide><reference type="toc" filepos=...>: the book's own contents page.
+        static const QRegularExpression tocRef(QStringLiteral("<reference\\b[^>]*type\\s*=\\s*[\"']?toc[^>]*>"),
+                                               QRegularExpression::CaseInsensitiveOption);
+        static const QRegularExpression fileposNumber(QStringLiteral("filepos\\s*=\\s*[\"']?0*(\\d+)"),
+                                                      QRegularExpression::CaseInsensitiveOption);
+        const auto tm = tocRef.match(html);
+        if (tm.hasMatch()) {
+            const auto fm = fileposNumber.match(tm.captured(0));
+            if (fm.hasMatch())
+                m_tocFilepos = fm.captured(1).toInt();
+        }
         // filepos links point at byte offsets: put anchors there (from the end).
         static const QRegularExpression filepos(QStringLiteral("filepos\\s*=\\s*[\"']?0*(\\d+)[\"']?"),
                                                 QRegularExpression::CaseInsensitiveOption);
@@ -518,9 +532,43 @@ private:
         }
     }
 
+    // Entries are the links of the contents page (MOBI 6 drops heading tags).
+    void buildTocFromContentsPage()
+    {
+        const QString start = QStringLiteral("name=\"filepos%1\"").arg(m_tocFilepos);
+        int chapter = -1, at = -1;
+        for (int i = 0; i < m_chapters.size() && chapter < 0; ++i) {
+            at = m_chapters.at(i).indexOf(start);
+            if (at >= 0)
+                chapter = i;
+        }
+        if (chapter < 0)
+            return;
+        static const QRegularExpression link(QStringLiteral("<a\\b[^>]*href=\"#(filepos\\d+)\"[^>]*>(.*?)</a>"),
+                                             QRegularExpression::CaseInsensitiveOption | QRegularExpression::DotMatchesEverythingOption);
+        QHash<QString, int> anchorChapter;
+        static const QRegularExpression name(QStringLiteral("name=\"(filepos\\d+)\""));
+        for (int i = 0; i < m_chapters.size(); ++i) {
+            auto it = name.globalMatch(m_chapters.at(i));
+            while (it.hasNext())
+                anchorChapter.insert(it.next().captured(1), i);
+        }
+        auto it = link.globalMatch(m_chapters.at(chapter), at);
+        while (it.hasNext()) {
+            const auto m = it.next();
+            TocEntry e;
+            e.title = plainText(m.captured(2));
+            e.anchor = m.captured(1);
+            e.chapter = anchorChapter.value(e.anchor, -1);
+            if (!e.title.isEmpty() && e.chapter >= 0 && e.anchor != QStringLiteral("filepos%1").arg(m_tocFilepos))
+                m_toc << e;
+        }
+    }
+
     QByteArray m_file;
     QList<quint32> m_offsets;
     QStringList m_chapters;
+    int m_tocFilepos = -1;
     quint32 m_firstImage = 0;
     int m_coverRecord = -1;
 };

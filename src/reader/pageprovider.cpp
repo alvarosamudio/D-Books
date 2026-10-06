@@ -512,6 +512,30 @@ public:
 
     void setBusy(bool busy) override { m_busy = busy; }
 
+    // The last contents entry that starts on or before this page (books
+    // often hold several chapters in one file).
+    QString chapterTitle(PageRef page) const override
+    {
+        auto *self = const_cast<ReflowProvider *>(this);
+        const QList<TocEntry> &toc = m_doc->toc();
+        QString title;
+        for (int i = 0; i < toc.size(); ++i) {
+            const TocEntry &e = toc.at(i);
+            if (e.chapter > page.chapter)
+                break;
+            if (e.chapter < page.chapter) {
+                title = e.title;
+                continue;
+            }
+            auto it = m_tocPages.constFind(i);
+            if (it == m_tocPages.constEnd())
+                it = self->m_tocPages.insert(i, self->tocTarget(e).page);
+            if (*it <= page.page)
+                title = e.title;
+        }
+        return title;
+    }
+
 private:
     QRectF contentRect() const
     {
@@ -525,6 +549,7 @@ private:
 
     void relayout()
     {
+        m_tocPages.clear();
         m_docs.clear();
         m_lru.clear();
         m_cache.clear();
@@ -835,6 +860,7 @@ private:
     QTimer m_paginate;
     QString m_highlight;
     QList<Highlight> m_marks;
+    QHash<int, int> m_tocPages; // contents entry -> page in its chapter
     int m_skip = -1; // cover chapter not shown
     bool m_busy = false;
 };
