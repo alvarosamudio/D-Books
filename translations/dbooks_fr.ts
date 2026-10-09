@@ -989,6 +989,10 @@
         <source>No new books in the library folder.</source>
         <translation>Aucun nouveau livre dans le dossier de la bibliothèque.</translation>
     </message>
+    <message>
+        <source>Back to the library</source>
+        <translation>Retour à la bibliothèque</translation>
+    </message>
 </context>
 <context>
     <name>DBooks::PageProvider</name>

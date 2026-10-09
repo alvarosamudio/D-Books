@@ -279,6 +279,7 @@ T = [
 ('No new books in the library folder.', 'No hay libros nuevos en la carpeta de la biblioteca.', '图书馆文件夹中没有新书。', 'Não há livros novos na pasta da biblioteca.', 'Nessun nuovo libro nella cartella della biblioteca.', 'Aucun nouveau livre dans le dossier de la bibliothèque.'),
 ('Show the names of the shelves', 'Mostrar los nombres de los estantes', '显示书架名称', 'Mostrar os nomes das prateleiras', 'Mostra i nomi degli scaffali', 'Afficher le nom des étagères'),
 ('Show only the icons', 'Mostrar solo los iconos', '仅显示图标', 'Mostrar só os ícones', 'Mostra solo le icone', 'N’afficher que les icônes'),
+('Back to the library', 'Volver a la biblioteca', '返回图书馆', 'Voltar à biblioteca', 'Torna alla biblioteca', 'Retour à la bibliothèque'),
 ]
 
 def main():

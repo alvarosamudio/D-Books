@@ -498,6 +498,15 @@ QWidget *MainWindow::buildReaderPage()
     v->addWidget(bar);
 
     connect(m_readRibbon, &RibbonBar::fileTabClicked, this, [this] { closeBook(true); });
+    // Ctrl+W puts the book back on the shelf, like the Library tab.
+    auto *closeAct = new QAction(tr("Back to the library"), this);
+    closeAct->setObjectName(QStringLiteral("close-book"));
+    closeAct->setShortcut(QKeySequence::Close);
+    connect(closeAct, &QAction::triggered, this, [this] {
+        if (m_provider)
+            closeBook(true);
+    });
+    page->addAction(closeAct);
     connect(m_view, &BookView::currentChanged, this, &MainWindow::onPageChanged);
     connect(m_slider, &QSlider::sliderMoved, this, [this](int v) {
         if (!m_provider)

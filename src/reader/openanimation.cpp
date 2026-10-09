@@ -48,13 +48,16 @@ void OpenAnimation::paintEvent(QPaintEvent *)
         const qreal t = qBound<qreal>(0, (x - a) / (b - a), 1);
         return t * t * (3 - 2 * t);
     };
-    // The view being left fades away at the end, revealing the one below.
-    const qreal reveal = smooth(0.62, 1.0, m_t);
+    // The view being left fades away, revealing the one below: the shelf
+    // while the cover swings open; the open book once it has closed and flies.
+    const qreal progress = m_opening ? m_t : 1 - m_t;
+    const qreal reveal = m_opening ? smooth(0.62, 1.0, progress) : smooth(0.35, 0.75, progress);
     p.setOpacity(1 - reveal);
     p.drawPixmap(rect(), m_background);
     // Room darkens as the book comes closer.
-    p.fillRect(rect(), QColor(0, 0, 0, int(150 * qMin<qreal>(1, m_t * 1.4))));
-    p.setOpacity(1 - smooth(0.85, 1.0, m_t));
+    p.fillRect(rect(), QColor(0, 0, 0, int(150 * qMin<qreal>(1, m_t * 1.4) * (1 - reveal * (m_opening ? 0 : 1)))));
+    // The book itself fades in the last moment, onto the real page or shelf.
+    p.setOpacity(m_opening ? 1 - smooth(0.85, 1.0, m_t) : 1 - smooth(0.9, 1.0, progress));
     // First half: fly and grow; second half: the cover swings open.
     // A closed book only flies; an open one also swings its cover open.
     const qreal fly = m_swing ? qMin<qreal>(1, m_t / 0.55) : m_t;
