@@ -105,6 +105,8 @@ python3 translations/fill.py   # rellena los .ts desde la tabla del script
 | `DBOOKS_BOARD=<0..1>` | Congela el giro de la tapa |
 | `DBOOKS_SELECT=x1,y1,x2,y2` | Arrastra sobre el texto de la página derecha |
 | `DBOOKS_CLICK=x,y` | Hace clic en la página derecha (enlaces, subrayados) |
+| `DBOOKS_SELECT_BOOK=<título>` | Selecciona ese libro en la estantería |
+| `DBOOKS_PROFILE=1` | Avisa de los capítulos que tardan en prepararse |
 
 ## Estructura
 

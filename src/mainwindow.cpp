@@ -165,6 +165,15 @@ MainWindow::MainWindow()
     restoreGeometry(s.value(QStringLiteral("window/geometry")).toByteArray());
     // Books copied into the library folder by hand join the shelves.
     QTimer::singleShot(1500, this, [] { Library::instance()->syncLibraryFolder(); });
+    // Developer aid: DBOOKS_SELECT_BOOK=<part of a title> selects that book.
+    if (const QString want = qEnvironmentVariable("DBOOKS_SELECT_BOOK"); !want.isEmpty())
+        QTimer::singleShot(300, this, [this, want] {
+            for (const Book &b : Library::instance()->books())
+                if (b.title.contains(want, Qt::CaseInsensitive)) {
+                    m_shelf->setSelectedIds({b.id});
+                    break;
+                }
+        });
     if (!s.contains(QStringLiteral("window/geometry")))
         resize(1280, 820);
     refreshShelf();

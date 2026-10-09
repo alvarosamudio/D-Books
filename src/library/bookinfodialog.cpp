@@ -68,6 +68,7 @@ BookInfoDialog::BookInfoDialog(const Book &book, QWidget *parent)
 
     auto *form = new QFormLayout;
     form->setLabelAlignment(Qt::AlignRight);
+    form->setVerticalSpacing(10);
     m_title = new QLineEdit(book.title, content);
     m_authors = new QLineEdit(book.authors.join(QStringLiteral(", ")), content);
     m_authors->setPlaceholderText(tr("Separate several authors with commas"));
@@ -85,7 +86,9 @@ BookInfoDialog::BookInfoDialog(const Book &book, QWidget *parent)
     m_date = new QLineEdit(book.date, content);
     m_tags = new QLineEdit(book.subjects.join(QStringLiteral(", ")), content);
     m_description = new QPlainTextEdit(book.description, content);
-    m_description->setFixedHeight(90);
+    // The description takes the room left by the cover column.
+    m_description->setMinimumHeight(90);
+    m_description->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
     m_collections = new QListWidget(content);
     m_collections->setFixedHeight(80);
     for (const QString &c : Library::instance()->collections()) {
