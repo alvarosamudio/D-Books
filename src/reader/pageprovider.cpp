@@ -391,7 +391,7 @@ public:
                 SearchHit h;
                 h.position = QStringLiteral("c:%1:%2").arg(ch).arg(c.selectionStart());
                 h.snippet = snip;
-                h.where = chapterTitle({ch, 0});
+                h.where = chapterTitle({ch, pageOfPosition(ch, c.selectionStart())});
                 hits << h;
             }
         }

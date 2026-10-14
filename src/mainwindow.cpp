@@ -1233,6 +1233,10 @@ void MainWindow::openBook(const QString &id, bool animate)
     m_activity.start();
     m_view->setFocus();
 
+    // Developer aid: DBOOKS_SEARCH=<text> searches the book once it is open.
+    if (const QString text = qEnvironmentVariable("DBOOKS_SEARCH"); !text.isEmpty())
+        QTimer::singleShot(800, this, [this, text] { runSearch(text); });
+
     Book opened = book;
     opened.lastOpened = QDateTime::currentDateTime();
     Library::instance()->update(opened);
