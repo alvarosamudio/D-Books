@@ -15,6 +15,8 @@
 
 namespace DBooks {
 
+class BookDocument;
+
 struct Bookmark {
     QString position;
     QString label;
@@ -63,6 +65,10 @@ struct Book {
     bool customCover = false;
     int pages = 0;        // fixed-layout page count, or chapters for others
     qint64 size = 0;
+    // Physical feel on the shelf: height of the book and its length in
+    // printed pages (estimated from the text for reflowable books).
+    double heightCm = 0;
+    int length = 0;
     qint64 readSeconds = 0; // time spent reading
     int pagesTurned = 0;    // pages read, for the reading pace
 
@@ -100,6 +106,10 @@ public:
     int syncLibraryFolder();
     // The running import was started by syncLibraryFolder().
     bool isQuietImport() const { return m_quiet; }
+    // Measures books imported before heights and lengths were kept.
+    void measureMissing();
+    // Height and length of an open book.
+    static void measure(BookDocument *doc, Book &book);
     // Whether imported books are copied into the library folder.
     static bool copiesIntoLibrary();
     static void setCopiesIntoLibrary(bool copy);
@@ -131,6 +141,7 @@ private:
     QStringList m_collections;
     QTimer m_saveTimer;
     QFutureWatcher<ImportResult> m_watcher;
+    QFutureWatcher<Book> m_measurer;
     int m_importAdded = 0;
     int m_importDuplicates = 0;
     QStringList m_importFailures;

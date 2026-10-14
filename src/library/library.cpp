@@ -82,6 +82,8 @@ QJsonObject toJson(const Book &b)
     o[QStringLiteral("pages")] = b.pages;
     o[QStringLiteral("size")] = double(b.size);
     o[QStringLiteral("readSeconds")] = double(b.readSeconds);
+    o[QStringLiteral("heightCm")] = b.heightCm;
+    o[QStringLiteral("length")] = b.length;
     o[QStringLiteral("pagesTurned")] = b.pagesTurned;
     return o;
 }
@@ -144,6 +146,8 @@ Book fromJson(const QJsonObject &o)
     b.pages = o.value(QStringLiteral("pages")).toInt();
     b.size = qint64(o.value(QStringLiteral("size")).toDouble());
     b.readSeconds = qint64(o.value(QStringLiteral("readSeconds")).toDouble());
+    b.heightCm = o.value(QStringLiteral("heightCm")).toDouble();
+    b.length = o.value(QStringLiteral("length")).toInt();
     b.pagesTurned = o.value(QStringLiteral("pagesTurned")).toInt();
     return b;
 }
@@ -415,6 +419,7 @@ Library::ImportResult Library::importOne(const QString &path, const QSet<QString
     b.added = QDateTime::currentDateTime();
     b.size = fi.size();
     b.pages = doc->layout() == BookDocument::Layout::Fixed ? doc->pageCount() : doc->chapterCount();
+    measure(doc.get(), b);
     QImage cover = doc->cover();
     if (!cover.isNull()) {
         if (cover.height() > 900)
@@ -469,6 +474,61 @@ int Library::syncLibraryFolder()
     m_nextQuiet = true;
     importPaths(fresh);
     return fresh.size();
+}
+
+void Library::measure(BookDocument *doc, Book &b)
+{
+    if (doc->layout() == BookDocument::Layout::Fixed) {
+        b.length = qMax(1, doc->pageCount());
+        if (b.format.startsWith(QLatin1String("CB"))) {
+            b.heightCm = 26; // comic books; their pictures carry no physical size
+        } else {
+            const QSizeF pt = doc->pageSize(qMin(1, doc->pageCount() - 1));
+            b.heightCm = qBound(12.0, pt.height() / 72.0 * 2.54, 34.0);
+        }
+        return;
+    }
+    // About 1800 characters make a printed page of a novel.
+    static const QRegularExpression tags(QStringLiteral("<[^>]*>|&[#\\w]+;"));
+    qint64 chars = 0;
+    for (int i = 0; i < doc->chapterCount(); ++i) {
+        QString text = doc->chapterHtml(i);
+        text.remove(tags);
+        chars += text.simplified().size();
+    }
+    b.length = int(qMax<qint64>(1, chars / 1800));
+    // Novels and essays vary between pocket and large hardcover editions.
+    quint32 h = 2166136261u;
+    for (const QChar c : b.title)
+        h = (h ^ c.unicode()) * 16777619u;
+    const double thick = qBound(0.0, (b.length - 150) / 900.0, 1.0);
+    b.heightCm = 17.5 + (h % 50) / 10.0 + thick * 2.5; // 17.5 - 24.5 cm, longer books larger
+}
+
+void Library::measureMissing()
+{
+    QList<Book> todo;
+    for (const Book &b : std::as_const(m_books))
+        if (b.length <= 0 || b.heightCm <= 0)
+            todo << b;
+    if (todo.isEmpty() || m_measurer.isRunning())
+        return;
+    connect(&m_measurer, &QFutureWatcher<Book>::resultReadyAt, this, [this](int i) {
+        const Book measured = m_measurer.resultAt(i);
+        for (Book &b : m_books)
+            if (b.id == measured.id && measured.length > 0) {
+                b.length = measured.length;
+                b.heightCm = measured.heightCm;
+                scheduleSave();
+                Q_EMIT bookChanged(b.id);
+            }
+    }, Qt::UniqueConnection);
+    m_measurer.setFuture(QtConcurrent::mapped(todo, [](Book b) {
+        auto doc = BookDocument::open(b.path);
+        if (doc)
+            measure(doc.get(), b);
+        return b;
+    }));
 }
 
 void Library::importPaths(const QStringList &paths)

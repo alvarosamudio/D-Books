@@ -87,7 +87,16 @@ void OpenAnimation::paintEvent(QPaintEvent *)
     p.setTransform(t);
     const QRectF local(0, 0, r.width(), r.height());
     if (angle < 90) {
-        p.drawPixmap(local, m_cover, QRectF());
+        // Whole cover, in its own proportions.
+        QSizeF s = m_cover.deviceIndependentSize();
+        if (s.isEmpty())
+            s = local.size();
+        s.scale(local.size(), Qt::KeepAspectRatio);
+        if (qAbs(s.width() - local.width()) / local.width() < 0.06 && qAbs(s.height() - local.height()) / local.height() < 0.06)
+            s = local.size();
+        else
+            p.fillRect(local, m_board);
+        p.drawPixmap(QRectF(local.center().x() - s.width() / 2, local.center().y() - s.height() / 2, s.width(), s.height()), m_cover, QRectF());
         QColor shade(0, 0, 0, int(140 * swing));
         p.fillRect(local, shade);
     } else {

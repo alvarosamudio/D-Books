@@ -391,8 +391,12 @@ void BookView::computeGeometry()
         w *= m_zoom;
         h *= m_zoom;
     } else {
-        w = qMin(h * 0.74, two ? avail.width() / 2 : avail.width());
-        if (!two && avail.width() < h * 0.74)
+        // Reflowable pages take the proportions of the book's cover.
+        const qreal aspect = m_cover.isNull() || m_cover.height() <= 0
+                                 ? 0.74
+                                 : qBound(0.55, double(m_cover.width()) / m_cover.height(), 0.85);
+        w = qMin(h * aspect, two ? avail.width() / 2 : avail.width());
+        if (!two && avail.width() < h * aspect)
             w = avail.width();
     }
     const QPointF c = avail.center() + m_pan;
@@ -963,12 +967,17 @@ void BookView::paintBoard(QPainter &p, qreal open)
         p.setClipPath(shape);
         p.fillRect(board, m_board);
         if (!m_cover.isNull()) {
-            QSizeF s = m_cover.size();
-            s.scale(board.size(), Qt::KeepAspectRatioByExpanding);
-            const QRectF src((s.width() - board.width()) / 2 * m_cover.width() / s.width(),
-                             (s.height() - board.height()) / 2 * m_cover.height() / s.height(),
-                             board.width() * m_cover.width() / s.width(), board.height() * m_cover.height() / s.height());
-            p.drawImage(board, m_cover, src);
+            // The whole cover, never cropped: nearly equal proportions fill
+            // the board; others sit centred on it.
+            const qreal coverAspect = double(m_cover.width()) / m_cover.height();
+            const qreal boardAspect = board.width() / board.height();
+            QRectF target = board;
+            if (qAbs(coverAspect - boardAspect) / boardAspect > 0.06) {
+                QSizeF s = m_cover.size();
+                s.scale(board.size(), Qt::KeepAspectRatio);
+                target = QRectF(board.center().x() - s.width() / 2, board.center().y() - s.height() / 2, s.width(), s.height());
+            }
+            p.drawImage(target, m_cover);
         }
         // Groove of the hinge, gloss, and darkening as it turns away.
         QLinearGradient groove(0, 0, board.width() * 0.07, 0);
