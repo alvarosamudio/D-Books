@@ -993,6 +993,14 @@
         <source>Back to the library</source>
         <translation>Voltar à biblioteca</translation>
     </message>
+    <message>
+        <source>Notes</source>
+        <translation>Notas</translation>
+    </message>
+    <message>
+        <source>List the highlights and notes of the book</source>
+        <translation>Lista os destaques e notas do livro</translation>
+    </message>
 </context>
 <context>
     <name>DBooks::PageProvider</name>

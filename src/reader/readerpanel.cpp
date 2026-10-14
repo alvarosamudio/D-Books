@@ -13,9 +13,11 @@
 #include <QVBoxLayout>
 
 #include <DButtonBox>
+#include <DGuiApplicationHelper>
 #include <DSearchEdit>
 
 DWIDGET_USE_NAMESPACE
+DGUI_USE_NAMESPACE
 
 namespace DBooks {
 
@@ -101,10 +103,24 @@ ReaderPanel::ReaderPanel(QWidget *parent)
     });
 
     connect(m_tabs, &DButtonBox::buttonClicked, this, [this](QAbstractButton *b) {
-        m_stack->setCurrentIndex(m_tabs->id(b));
-        if (m_tabs->id(b) == Search)
+        const int page = int(m_tabs->buttonList().indexOf(b));
+        m_stack->setCurrentIndex(page);
+        if (page == Search)
             m_search->lineEdit()->setFocus();
     });
+    // Lists in the full text colour of the theme (the style greys them).
+    auto applyTextColors = [this] {
+        for (QAbstractItemView *view : {static_cast<QAbstractItemView *>(m_toc), static_cast<QAbstractItemView *>(m_bookmarks),
+                                        static_cast<QAbstractItemView *>(m_results), static_cast<QAbstractItemView *>(m_notes)}) {
+            QPalette pal = view->palette();
+            const QColor text = DGuiApplicationHelper::instance()->applicationPalette().color(QPalette::WindowText);
+            pal.setColor(QPalette::Text, text);
+            pal.setColor(QPalette::WindowText, text);
+            view->setPalette(pal);
+        }
+    };
+    applyTextColors();
+    connect(DGuiApplicationHelper::instance(), &DGuiApplicationHelper::themeTypeChanged, this, applyTextColors);
     connect(m_toc, &QTreeWidget::itemActivated, this, [this](QTreeWidgetItem *item) {
         const int i = item->data(0, Qt::UserRole).toInt();
         if (i >= 0 && i < m_entries.size())
@@ -230,8 +246,9 @@ void ReaderPanel::setHighlights(const QList<Highlight> &highlights)
 void ReaderPanel::showPage(Page page)
 {
     m_stack->setCurrentIndex(page);
-    if (QAbstractButton *b = m_tabs->button(page))
-        b->setChecked(true);
+    const QList<QAbstractButton *> buttons = m_tabs->buttonList();
+    if (page >= 0 && page < buttons.size())
+        buttons.at(page)->setChecked(true);
 }
 
 ReaderPanel::Page ReaderPanel::currentPage() const

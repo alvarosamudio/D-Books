@@ -280,6 +280,8 @@ T = [
 ('Show the names of the shelves', 'Mostrar los nombres de los estantes', '显示书架名称', 'Mostrar os nomes das prateleiras', 'Mostra i nomi degli scaffali', 'Afficher le nom des étagères'),
 ('Show only the icons', 'Mostrar solo los iconos', '仅显示图标', 'Mostrar só os ícones', 'Mostra solo le icone', 'N’afficher que les icônes'),
 ('Back to the library', 'Volver a la biblioteca', '返回图书馆', 'Voltar à biblioteca', 'Torna alla biblioteca', 'Retour à la bibliothèque'),
+('Notes', 'Notas', '笔记', 'Notas', 'Note', 'Notes'),
+('List the highlights and notes of the book', 'Lista los subrayados y notas del libro', '列出本书的标注和笔记', 'Lista os destaques e notas do livro', 'Elenca le evidenziazioni e le note del libro', 'Liste les surlignages et notes du livre'),
 ]
 
 def main():

@@ -617,6 +617,12 @@ void MainWindow::buildReaderRibbon()
     nav->addLarge(m_contentsAct, 0);
     nav->addLarge(m_bookmarkAct, 1);
     nav->addSmall(marks, 0, 2, true);
+    QAction *notes = action(QStringLiteral("highlighter"), tr("Notes"), tr("List the highlights and notes of the book"), QStringLiteral("notes"));
+    connect(notes, &QAction::triggered, this, [this] {
+        m_contentsAct->setChecked(true);
+        m_panel->showPage(ReaderPanel::Notes);
+    });
+    nav->addSmall(notes, 1, 2, true);
 
     RibbonGroup *find = read->addGroup(tr("Find"));
     m_bookSearch = new DSearchEdit(find);
