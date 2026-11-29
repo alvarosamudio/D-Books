@@ -26,6 +26,8 @@ public:
     // Exact name, or the entry that matches ignoring case and a leading "./".
     QString find(const QString &name) const;
     QByteArray read(const QString &name) const;
+    // At most the first max bytes of an entry (cheap even for big entries).
+    QByteArray readHead(const QString &name, qint64 max) const;
     qint64 uncompressedSize(const QString &name) const;
 
 private:

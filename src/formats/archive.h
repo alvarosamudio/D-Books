@@ -20,6 +20,8 @@ public:
 
     virtual QStringList fileNames() const = 0;
     virtual QByteArray read(const QString &name) = 0;
+    // The beginning of an entry (picture headers), cheaper than read().
+    virtual QByteArray readHead(const QString &name, qint64 max) { return read(name).left(qsizetype(max)); }
     // Unpacks every entry into a cache folder (no-op for ZIP); returns it or
     // an empty string. Formats made of loose files (CHM) need a folder.
     virtual QString unpackedFolder() { return {}; }

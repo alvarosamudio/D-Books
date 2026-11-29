@@ -98,8 +98,9 @@ private:
     struct Spread {
         PageRef left;
         PageRef right;
+        bool wide = false; // one wide page across both (comic double pages)
         bool isValid() const { return left.isValid() || right.isValid(); }
-        bool operator==(const Spread &o) const { return left == o.left && right == o.right; }
+        bool operator==(const Spread &o) const { return left == o.left && right == o.right && wide == o.wide; }
     };
     enum class Face { Page, Blank, Endpaper };
 
@@ -109,6 +110,8 @@ private:
     PageRef firstOf(const Spread &s) const { return s.left.isValid() ? s.left : s.right; }
 
     void computeGeometry();
+    // Spreads of a fixed-layout book, built once from its page sizes.
+    void rebuildFixedSpreads();
     void applyPageSize();
     void onLayoutChanged();
     void setCurrentSpread(const Spread &s);
@@ -142,6 +145,11 @@ private:
     QPointer<PageProvider> m_provider;
     class PageSound *m_sound = nullptr;
     QImage m_cover;
+    QList<Spread> m_fixedSpreads;
+    QList<int> m_spreadOfPage;
+    QList<bool> m_widePage;
+    qreal m_typicalAspect = 0;
+    ReaderSettings::Turn m_turnStyle = ReaderSettings::Curl; // of the turn in progress
     int m_length = 300;
     // Thickness of the whole block of pages, in pixels.
     qreal blockThickness() const { return qBound<qreal>(3, 2 + std::sqrt(qMax(1, m_length)) * 0.3, 20); }

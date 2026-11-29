@@ -189,4 +189,38 @@ QByteArray ZipReader::read(const QString &name) const
     return out;
 }
 
+QByteArray ZipReader::readHead(const QString &name, qint64 max) const
+{
+    const auto it = m_entries.constFind(find(name));
+    if (it == m_entries.constEnd())
+        return {};
+    const Entry &e = *it;
+    if (qint64(e.uncompressedSize) <= max)
+        return read(name);
+    const uchar *d = bytes();
+    if (e.localHeaderOffset + 30 > quint64(m_size) || u32(d + e.localHeaderOffset) != 0x04034b50)
+        return {};
+    const quint64 start = e.localHeaderOffset + 30 + u16(d + e.localHeaderOffset + 26) + u16(d + e.localHeaderOffset + 28);
+    if (start + e.compressedSize > quint64(m_size))
+        return {};
+    const char *src = reinterpret_cast<const char *>(d + start);
+    if (e.method == 0)
+        return QByteArray(src, qsizetype(max));
+    if (e.method != 8)
+        return {};
+    QByteArray out;
+    out.resize(qsizetype(max));
+    z_stream zs{};
+    if (inflateInit2(&zs, -MAX_WBITS) != Z_OK)
+        return {};
+    zs.next_in = reinterpret_cast<Bytef *>(const_cast<char *>(src));
+    zs.avail_in = uInt(e.compressedSize);
+    zs.next_out = reinterpret_cast<Bytef *>(out.data());
+    zs.avail_out = uInt(out.size());
+    inflate(&zs, Z_SYNC_FLUSH); // stops when the output is full
+    inflateEnd(&zs);
+    out.resize(qsizetype(zs.total_out));
+    return out;
+}
+
 } // namespace DBooks

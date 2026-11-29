@@ -137,6 +137,7 @@ public:
     bool isValid() const { return m_zip.isValid(); }
     QStringList fileNames() const override { return m_zip.fileNames(); }
     QByteArray read(const QString &name) override { return m_zip.read(name); }
+    QByteArray readHead(const QString &name, qint64 max) override { return m_zip.readHead(name, max); }
     QString unpackedFolder() override
     {
         const QString dir = archiveCacheFolder(m_path);
@@ -190,6 +191,14 @@ public:
     }
 
     QStringList fileNames() const override { return m_names; }
+
+    QByteArray readHead(const QString &name, qint64 max) override
+    {
+        if (unpackedFolder().isEmpty())
+            return {};
+        QFile f(m_dir + QLatin1Char('/') + safeRelative(name));
+        return f.open(QIODevice::ReadOnly) ? f.read(max) : QByteArray();
+    }
 
     QByteArray read(const QString &name) override
     {

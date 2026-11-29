@@ -103,6 +103,9 @@ public:
     // (first PDF/comic page, EPUB cover chapter) is not shown as a page.
     virtual void setCoverIsBoard(bool board) = 0;
 
+    // Sizes of all pages of a fixed-layout book (empty for reflowable ones).
+    virtual QList<QSizeF> pageSizes() { return {}; }
+
     // Pauses background work (during animations).
     virtual void setBusy(bool busy) { Q_UNUSED(busy) }
 

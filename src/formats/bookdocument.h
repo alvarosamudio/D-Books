@@ -92,6 +92,14 @@ public:
     virtual int pageCount() const { return 0; }
     // Page size in points (or pixels for pictures); used for the aspect ratio.
     virtual QSizeF pageSize(int page) const;
+    // Sizes of every page, to lay out spreads (comics read their headers).
+    virtual QList<QSizeF> pageSizes()
+    {
+        QList<QSizeF> out;
+        for (int i = 0; i < pageCount(); ++i)
+            out << pageSize(i);
+        return out;
+    }
     // Renders a page to fit size (keeping the aspect ratio). Callers lock mutex().
     virtual QImage renderPage(int page, const QSize &size)
     {

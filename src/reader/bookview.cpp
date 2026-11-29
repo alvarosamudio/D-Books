@@ -3,6 +3,8 @@
 #include "pagesound.h"
 
 #include <QDebug>
+
+#include <algorithm>
 #include <QDesktopServices>
 #include <QKeyEvent>
 #include <QLinearGradient>
@@ -125,6 +127,7 @@ void BookView::setProvider(PageProvider *provider, const QColor &boardColor, con
         Q_EMIT currentChanged();
     });
     provider->setSettings(m_settings);
+    rebuildFixedSpreads();
     computeGeometry();
     applyPageSize();
     // Developer aid: DBOOKS_SELECT=x1,y1,x2,y2 (fractions of the right page)
@@ -316,6 +319,8 @@ BookView::Spread BookView::spreadAt(PageRef page) const
         page = first;
     if (!m_two)
         return {PageRef{}, page};
+    if (m_provider->isFixed() && page.page < m_spreadOfPage.size())
+        return m_fixedSpreads.value(m_spreadOfPage.at(page.page));
     // As in a printed book, the first page is on the right, facing the
     // inside of the cover; then pages go in pairs.
     if (m_provider->isFixed() || page.chapter == first.chapter) {
@@ -333,6 +338,55 @@ BookView::Spread BookView::spreadAt(PageRef page) const
         left = PageRef{page.chapter, page.page - 1};
     const PageRef right = m_provider->next(left);
     return {left, right.isValid() && right.chapter == left.chapter ? right : PageRef{}};
+}
+
+void BookView::rebuildFixedSpreads()
+{
+    m_fixedSpreads.clear();
+    m_spreadOfPage.clear();
+    m_widePage.clear();
+    m_typicalAspect = 0;
+    if (!m_provider || !m_provider->isFixed())
+        return;
+    const QList<QSizeF> sizes = m_provider->pageSizes();
+    if (sizes.isEmpty())
+        return;
+    QList<qreal> aspects;
+    for (const QSizeF &s : sizes)
+        aspects << (s.height() > 0 ? s.width() / s.height() : 0.7);
+    QList<qreal> sorted = aspects;
+    std::sort(sorted.begin(), sorted.end());
+    m_typicalAspect = sorted.at(sorted.size() / 2);
+    // In a book of upright pages, a page much wider than the others is a
+    // double page printed across the spread.
+    for (qreal a : std::as_const(aspects))
+        m_widePage << (m_typicalAspect < 1.0 && a > qMax<qreal>(1.0, m_typicalAspect * 1.35));
+    const int first = m_provider->first().page;
+    const int count = int(sizes.size());
+    m_spreadOfPage = QList<int>(count, 0);
+    int p = first;
+    while (p < count) {
+        Spread s;
+        int used = 1;
+        if (m_widePage.at(p)) {
+            s.left = PageRef{0, p};
+            s.wide = true;
+        } else if (p == first) {
+            s.right = PageRef{0, p}; // facing the inside of the cover
+        } else {
+            s.left = PageRef{0, p};
+            if (p + 1 < count && !m_widePage.at(p + 1)) {
+                s.right = PageRef{0, p + 1};
+                used = 2;
+            }
+        }
+        for (int k = 0; k < used; ++k)
+            m_spreadOfPage[p + k] = int(m_fixedSpreads.size());
+        m_fixedSpreads << s;
+        p += used;
+    }
+    for (int i = 0; i < first && i < count; ++i)
+        m_spreadOfPage[i] = 0;
 }
 
 BookView::Spread BookView::following(const Spread &s) const
@@ -363,7 +417,8 @@ void BookView::computeGeometry()
     const bool fixed = m_provider && m_provider->isFixed();
     qreal a = 0.68;
     if (fixed)
-        a = m_provider->aspect(current().isValid() ? current() : PageRef{0, qMin(1, m_provider->pageTotal() - 1)});
+        a = m_typicalAspect > 0 ? m_typicalAspect
+                                : m_provider->aspect(current().isValid() ? current() : PageRef{0, qMin(1, m_provider->pageTotal() - 1)});
     bool two;
     switch (m_settings.pageLayout) {
     case ReaderSettings::Single:
@@ -394,7 +449,7 @@ void BookView::computeGeometry()
         // Reflowable pages take the proportions of the book's cover.
         const qreal aspect = m_cover.isNull() || m_cover.height() <= 0
                                  ? 0.74
-                                 : qBound(0.55, double(m_cover.width()) / m_cover.height(), 0.85);
+                                 : qBound(0.4, double(m_cover.width()) / m_cover.height(), 1.6);
         w = qMin(h * aspect, two ? avail.width() / 2 : avail.width());
         if (!two && avail.width() < h * aspect)
             w = avail.width();
@@ -498,6 +553,8 @@ void BookView::startTurn(bool forward)
     m_forward = forward;
     m_a = forward ? m_spread : target;
     m_b = forward ? target : m_spread;
+    // A double page does not curl like a single sheet: it fades.
+    m_turnStyle = (m_settings.turn == ReaderSettings::Curl && (m_a.wide || m_b.wide)) ? ReaderSettings::Fade : m_settings.turn;
     m_turning = true;
     m_useCorner = false;
     m_cornerTop = false;
@@ -518,8 +575,8 @@ void BookView::startTurn(bool forward)
     m_anim.setEndValue(1.0);
     // Faster when several turns are queued (keys held down).
     const int ms = m_settings.turnMs / (m_queued != 0 ? 2 : 1);
-    m_anim.setDuration(m_settings.turn == ReaderSettings::Curl ? ms : int(ms * 0.75));
-    m_anim.setEasingCurve(m_settings.turn == ReaderSettings::Curl ? QEasingCurve::InOutSine : QEasingCurve::OutCubic);
+    m_anim.setDuration(m_turnStyle == ReaderSettings::Curl ? ms : int(ms * 0.75));
+    m_anim.setEasingCurve(m_turnStyle == ReaderSettings::Curl ? QEasingCurve::InOutSine : QEasingCurve::OutCubic);
     m_anim.start();
 }
 
@@ -749,6 +806,12 @@ void BookView::paintGutter(QPainter &p, qreal dx)
 void BookView::paintSpread(QPainter &p, const Spread &s, qreal dx)
 {
     paintBookBase(p, s, dx);
+    if (s.wide && m_two) {
+        // A double page printed across both pages, over the fold.
+        paintFace(p, m_leftRect.united(m_rightRect).translated(dx, 0), s.left, Face::Page);
+        paintGutter(p, dx);
+        return;
+    }
     if (m_two)
         paintFace(p, m_leftRect.translated(dx, 0), s.left, faceFor(s, false));
     paintFace(p, m_rightRect.translated(dx, 0), s.right, faceFor(s, true));
@@ -885,7 +948,7 @@ void BookView::paintEvent(QPaintEvent *)
         }
         return;
     }
-    switch (m_settings.turn) {
+    switch (m_turnStyle) {
     case ReaderSettings::Slide: {
         const qreal w = width();
         // A leaves to the left while B comes in from the right.
@@ -1086,9 +1149,10 @@ void BookView::mouseMoveEvent(QMouseEvent *event)
         const qreal mid = m_two ? m_rightRect.left() : m_rightRect.center().x();
         const bool forward = m_pressPos.x() >= mid;
         const Spread target = forward ? following(m_spread) : preceding(m_spread);
-        if (!target.isValid())
+        if (!target.isValid() || target.wide || m_spread.wide)
             return;
         m_dragForward = forward;
+        m_turnStyle = ReaderSettings::Curl;
         m_forward = forward;
         m_a = forward ? m_spread : target;
         m_b = forward ? target : m_spread;

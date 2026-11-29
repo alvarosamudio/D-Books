@@ -87,6 +87,27 @@ public:
 
     QImage cover() override { return renderPage(0, QSize(600, 900)); }
 
+    QList<QSizeF> pageSizes() override
+    {
+        if (!m_allSizes) {
+            m_allSizes = true;
+            for (int i = 0; i < m_pages.size(); ++i) {
+                if (m_sizes.at(i).isValid())
+                    continue;
+                // The picture header is enough for the size.
+                QByteArray head = m_archive->readHead(m_pages.at(i), 256 * 1024);
+                QBuffer buf(&head);
+                buf.open(QIODevice::ReadOnly);
+                QImageReader reader(&buf);
+                reader.setAutoTransform(true);
+                const QSize s = reader.size();
+                if (s.isValid())
+                    m_sizes[i] = s;
+            }
+        }
+        return BookDocument::pageSizes();
+    }
+
 private:
     void readComicInfo(const QByteArray &xmlBytes)
     {
@@ -133,6 +154,7 @@ private:
     std::unique_ptr<Archive> m_archive;
     QStringList m_pages;
     QList<QSizeF> m_sizes;
+    bool m_allSizes = false;
 };
 
 } // namespace

@@ -1127,6 +1127,12 @@ public:
 
     QString snippet(PageRef ref) override { return PageProvider::tr("Page %1").arg(ref.page + 1); }
 
+    QList<QSizeF> pageSizes() override
+    {
+        QMutexLocker lock(m_doc->mutex());
+        return m_doc->pageSizes();
+    }
+
     QString linkAt(PageRef ref, const QPointF &f) override
     {
         QList<PageLink> links;
