@@ -9,6 +9,8 @@
 #include "readersettings.h"
 
 #include <QElapsedTimer>
+
+#include <cmath>
 #include <QPointer>
 #include <QTimer>
 #include <QVariantAnimation>
@@ -46,6 +48,8 @@ public:
     // The front cover of the closed book, in widget coordinates.
     QRectF coverRect() const;
     bool isClosed() const { return m_closed; }
+    // Length of the book in printed pages: the block of pages is as thick.
+    void setBookLength(int pages) { m_length = pages; update(); }
 
     // Text selection (reflowable books): drag over the text; page turns are
     // dragged from the page corners and outer edges.
@@ -138,6 +142,9 @@ private:
     QPointer<PageProvider> m_provider;
     class PageSound *m_sound = nullptr;
     QImage m_cover;
+    int m_length = 300;
+    // Thickness of the whole block of pages, in pixels.
+    qreal blockThickness() const { return qBound<qreal>(3, 2 + std::sqrt(qMax(1, m_length)) * 0.3, 20); }
     QList<Highlight> m_marks;
     PageRef m_selRef;
     QRectF m_selPage;

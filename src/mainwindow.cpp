@@ -1229,6 +1229,7 @@ void MainWindow::openBook(const QString &id, bool animate)
     // A book never read opens closed, showing its cover.
     const bool closed = book.position.isEmpty();
     const QImage coverImage = Covers::forBook(book, int(900 * devicePixelRatioF()));
+    m_view->setBookLength(book.length > 0 ? book.length : qMax(50, book.pages));
     m_view->setProvider(m_provider, board, book.position, coverImage, closed);
     m_pendingSeconds = 0;
     m_pendingPages = 0;

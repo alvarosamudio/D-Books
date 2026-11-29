@@ -704,7 +704,7 @@ void BookView::paintBookBase(QPainter &p, const Spread &s, qreal dx)
     p.setPen(QPen(m_board.darker(160), 1));
     p.drawRoundedRect(board, 6, 6);
     // Stacks of pages under the open ones: thicker on the side still to read.
-    const qreal maxStack = 7;
+    const qreal maxStack = blockThickness();
     const qreal leftStack = m_two ? maxStack * qBound(0.0, progress, 1.0) : 0;
     const qreal rightStack = maxStack * (1 - qBound(0.0, progress, 1.0));
     const QColor edge = m_settings.paper().darker(112);
@@ -924,7 +924,8 @@ void BookView::paintBoard(QPainter &p, qreal open)
     const qreal spine = page.left();
     const qreal over = 8; // the boards are a little larger than the pages
     // Back board and the block of pages.
-    const QRectF back = page.adjusted(-2, -over, 6, over);
+    const qreal block = blockThickness();
+    const QRectF back = page.adjusted(-2, -over, 5 + block, over + block * 0.35);
     for (int i = 5; i >= 1; --i) {
         p.setPen(Qt::NoPen);
         p.setBrush(QColor(0, 0, 0, 24));
@@ -935,9 +936,10 @@ void BookView::paintBoard(QPainter &p, qreal open)
     p.drawRoundedRect(back, 5, 5);
     const QColor edge = m_settings.paper().darker(112);
     p.setPen(QPen(edge.darker(118), 0.7));
-    for (int i = 6; i >= 1; --i) {
+    // The closed block of pages shows on the right and at the foot.
+    for (int i = int(block); i >= 1; --i) {
         p.setBrush(i % 2 ? edge : edge.lighter(104));
-        p.drawRect(page.adjusted(0, 0, i * 0.7 - 1, i * 0.4 - 1));
+        p.drawRect(page.adjusted(0, 0, 3 + i, over * 0.5 + i * 0.35));
     }
     paintFace(p, page, m_spread.right, faceFor(m_spread, true));
     QLinearGradient hinge(spine, 0, spine + w * 0.08, 0);
@@ -959,7 +961,7 @@ void BookView::paintBoard(QPainter &p, qreal open)
     t.translate(0, -(h / 2 + over));
     p.save();
     p.setTransform(t, true);
-    const QRectF board(0, 0, w + 6, h + 2 * over);
+    const QRectF board(0, 0, w + 3, h + 2 * over);
     QPainterPath shape;
     shape.addRoundedRect(board, 5, 5);
     if (angle < 90) {
