@@ -82,6 +82,15 @@ cmake --build build -j$(nproc)
 
 Opcionales en tiempo de ejecución: `libarchive13`, `libdjvulibre21`, `7zip`.
 
+## Paquete .deb
+
+```bash
+dpkg-buildpackage -us -uc -b             # deja el paquete en la carpeta de arriba
+sudo apt install ../dbooks_*_amd64.deb
+```
+
+La versión del paquete sale de `debian/changelog`.
+
 ## Traducciones
 
 ```bash
