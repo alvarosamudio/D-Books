@@ -1,3 +1,10 @@
+dbooks (2026.12.05-2) unstable; urgency=medium
+
+  * Modern finish for the bookcase: plain shelves in the white or black of
+    the app theme, with a neutral reader desk.
+
+ -- Alvaro Samudio <alvarosamudio@protonmail.com>  Sat, 05 Dec 2026 13:00:00 +0000
+
 dbooks (2026.12.05-1) unstable; urgency=medium
 
   * First package: wooden bookcase with covers or spines, reader with hard
