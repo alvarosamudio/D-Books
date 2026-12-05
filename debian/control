@@ -1,0 +1,38 @@
+Source: dbooks
+Section: text
+Priority: optional
+Maintainer: Alvaro Samudio <alvarosamudio@protonmail.com>
+Build-Depends: debhelper-compat (= 13),
+               cmake,
+               pkg-config,
+               qt6-base-dev,
+               qt6-base-dev-tools,
+               qt6-tools-dev,
+               qt6-tools-dev-tools,
+               qt6-l10n-tools,
+               qt6-multimedia-dev,
+               libdtk6core-dev,
+               libdtk6gui-dev,
+               libdtk6widget-dev,
+               zlib1g-dev,
+               libpoppler-qt6-dev
+Standards-Version: 4.6.2
+Rules-Requires-Root: no
+
+Package: dbooks
+Architecture: any
+Depends: ${shlibs:Depends}, ${misc:Depends}, libqt6svg6, libqt6multimedia6
+Recommends: libarchive13 | libarchive13t64, libdjvulibre21, 7zip | p7zip-full,
+            fonts-noto-core | fonts-dejavu-core
+Suggests: unar, unrar
+Description: Book library and reader for Deepin built with DTK6 and Qt6
+ D-Books keeps your books on a wooden bookcase and reads them as an open
+ book whose pages curl when turned.
+  - Library: covers or spines on shelves, collections, search, reading
+    progress and time, books copied into ~/Documents/D-Books.
+  - Reader: one or two pages, hard cover that opens on its spine, page
+    curl, slide or fade, day, sepia and night paper, fonts and margins,
+    contents, bookmarks, search, highlights and notes.
+  - Formats: EPUB, FB2, MOBI, AZW3, PDF, DjVu, CBZ, CBR, CB7, CBT, CHM,
+    TXT, Markdown, HTML, RTF, DOCX and ODT.
+ Available in English, Spanish, Chinese, Portuguese, Italian and French.
