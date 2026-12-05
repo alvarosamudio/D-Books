@@ -4,6 +4,8 @@
 #include <QFontDatabase>
 #include <QSettings>
 
+#include <DGuiApplicationHelper>
+
 namespace DBooks {
 
 QColor ReaderSettings::paper() const
@@ -47,6 +49,13 @@ QColor ReaderSettings::link() const
 
 QColor ReaderSettings::desk() const
 {
+    if (modernDesk) {
+        // Neutral grey or near black, like the modern shelves.
+        const bool dark = Dtk::Gui::DGuiApplicationHelper::instance()->themeType() == Dtk::Gui::DGuiApplicationHelper::DarkType;
+        if (theme == Night || dark)
+            return QColor(20, 20, 22);
+        return QColor(206, 206, 210);
+    }
     switch (theme) {
     case Sepia:
         return QColor(120, 92, 66);

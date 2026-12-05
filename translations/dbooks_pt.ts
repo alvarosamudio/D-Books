@@ -494,10 +494,6 @@
         <translation>Adicionados recentemente</translation>
     </message>
     <message>
-        <source>Wood</source>
-        <translation>Madeira</translation>
-    </message>
-    <message>
         <source>Show</source>
         <translation>Mostrar</translation>
     </message>
@@ -1000,6 +996,18 @@
     <message>
         <source>List the highlights and notes of the book</source>
         <translation>Lista os destaques e notas do livro</translation>
+    </message>
+    <message>
+        <source>Finish</source>
+        <translation>Acabamento</translation>
+    </message>
+    <message>
+        <source>Modern</source>
+        <translation>Moderna</translation>
+    </message>
+    <message>
+        <source>Plain shelves in the light or dark colours of the app</source>
+        <translation>Prateleiras lisas nas cores claras ou escuras da aplicação</translation>
     </message>
 </context>
 <context>

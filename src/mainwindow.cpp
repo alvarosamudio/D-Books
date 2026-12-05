@@ -88,6 +88,7 @@ MainWindow::MainWindow()
     setMinimumSize(900, 600);
     setAcceptDrops(false);
     m_settings = ReaderSettings::load();
+    m_settings.modernDesk = QSettings().value(QStringLiteral("shelf/modern"), false).toBool();
 
     m_pages = new QStackedWidget(this);
     m_pages->addWidget(buildLibraryPage());
@@ -236,6 +237,7 @@ QWidget *MainWindow::buildLibraryPage()
     m_shelf->setMode(s.value(QStringLiteral("shelf/mode"), 0).toInt() == 1 ? ShelfView::Mode::Spines : ShelfView::Mode::Covers);
     m_shelf->setSizeLevel(s.value(QStringLiteral("shelf/size"), 1).toInt());
     m_shelf->setWood(Wood::Kind(qBound(0, s.value(QStringLiteral("shelf/wood"), int(Wood::Walnut)).toInt(), Wood::KindCount - 1)));
+    m_shelf->setModern(s.value(QStringLiteral("shelf/modern"), false).toBool());
     m_shelf->setShowLabels(s.value(QStringLiteral("shelf/labels"), true).toBool());
     m_shelves->setVisible(s.value(QStringLiteral("shelf/panel"), true).toBool());
 
@@ -414,7 +416,7 @@ void MainWindow::buildLibraryRibbon()
         sort->addSmall(a, i % 3, i / 3, true);
     }
 
-    RibbonGroup *woodGroup = view->addGroup(tr("Wood"));
+    RibbonGroup *woodGroup = view->addGroup(tr("Finish"));
     auto *woods = new QActionGroup(this);
     for (int i = 0; i < Wood::KindCount; ++i) {
         QAction *a = action(QStringLiteral("wood"), Wood::name(Wood::Kind(i)));
@@ -434,14 +436,46 @@ void MainWindow::buildLibraryRibbon()
         }
         a->setIcon(QIcon(swatch));
         a->setCheckable(true);
-        a->setChecked(m_shelf->wood() == i);
+        a->setChecked(!m_shelf->isModern() && m_shelf->wood() == i);
         woods->addAction(a);
         connect(a, &QAction::triggered, this, [this, i] {
             m_shelf->setWood(Wood::Kind(i));
+            m_shelf->setModern(false);
             QSettings().setValue(QStringLiteral("shelf/wood"), i);
+            QSettings().setValue(QStringLiteral("shelf/modern"), false);
+            m_settings.modernDesk = false;
+            applyReaderSettings();
         });
         woodGroup->addSmall(a, i % 3, i / 3, true);
     }
+    // Modern: plain shelves in the white or black of the app.
+    QAction *modern = action(QStringLiteral("wood"), tr("Modern"), tr("Plain shelves in the light or dark colours of the app"), QStringLiteral("shelf-modern"));
+    {
+        QPixmap swatch(36, 36);
+        swatch.fill(Qt::transparent);
+        QPainter p(&swatch);
+        p.setRenderHint(QPainter::Antialiasing);
+        QPainterPath path;
+        path.addRoundedRect(QRectF(3, 3, 30, 30), 7, 7);
+        p.setClipPath(path);
+        p.fillRect(QRectF(3, 3, 15, 30), QColor(250, 250, 250));
+        p.fillRect(QRectF(18, 3, 15, 30), QColor(28, 28, 30));
+        p.setClipping(false);
+        p.setPen(QPen(QColor(0, 0, 0, 90), 1.2));
+        p.drawPath(path);
+        p.end();
+        modern->setIcon(QIcon(swatch));
+    }
+    modern->setCheckable(true);
+    modern->setChecked(m_shelf->isModern());
+    woods->addAction(modern);
+    connect(modern, &QAction::triggered, this, [this] {
+        m_shelf->setModern(true);
+        QSettings().setValue(QStringLiteral("shelf/modern"), true);
+        m_settings.modernDesk = true;
+        applyReaderSettings();
+    });
+    woodGroup->addSmall(modern, 2, 1, true);
 
     RibbonGroup *show = view->addGroup(tr("Show"));
     m_labelsAct = action(QStringLiteral("titles"), tr("Title plates"), tr("Brass plates with the titles under the covers"));

@@ -32,6 +32,9 @@ public:
     int sizeLevel() const { return m_size; }
     void setWood(Wood::Kind kind);
     Wood::Kind wood() const { return m_wood; }
+    // Modern shelves: plain, in the light or dark colours of the app.
+    void setModern(bool modern);
+    bool isModern() const { return m_modern; }
     void setShowLabels(bool show);
     bool showLabels() const { return m_labels; }
     void setEmptyText(const QString &title, const QString &hint);
@@ -109,6 +112,8 @@ private:
     Mode m_mode = Mode::Covers;
     int m_size = 1;
     Wood::Kind m_wood = Wood::Walnut;
+    bool m_modern = false;
+    bool darkTheme() const;
     bool m_labels = true;
     bool m_dropHover = false;
     qreal m_contentHeight = 0;

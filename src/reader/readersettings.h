@@ -25,6 +25,7 @@ struct ReaderSettings {
     bool publisherStyles = false;
     bool invertFixedAtNight = false;
     bool sound = true; // paper sound when pages turn
+    bool modernDesk = false; // the desk follows the app (modern shelves)
 
     QColor paper() const;
     QColor ink() const;

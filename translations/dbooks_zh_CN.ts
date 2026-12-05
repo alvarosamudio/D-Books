@@ -494,10 +494,6 @@
         <translation>最近添加</translation>
     </message>
     <message>
-        <source>Wood</source>
-        <translation>木材</translation>
-    </message>
-    <message>
         <source>Show</source>
         <translation>显示</translation>
     </message>
@@ -1000,6 +996,18 @@
     <message>
         <source>List the highlights and notes of the book</source>
         <translation>列出本书的标注和笔记</translation>
+    </message>
+    <message>
+        <source>Finish</source>
+        <translation>饰面</translation>
+    </message>
+    <message>
+        <source>Modern</source>
+        <translation>现代</translation>
+    </message>
+    <message>
+        <source>Plain shelves in the light or dark colours of the app</source>
+        <translation>使用应用浅色或深色的简洁书架</translation>
     </message>
 </context>
 <context>

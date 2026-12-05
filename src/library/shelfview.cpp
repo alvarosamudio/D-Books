@@ -76,6 +76,7 @@ ShelfView::ShelfView(QWidget *parent)
     m_anim.setInterval(16);
     connect(&m_anim, &QTimer::timeout, this, &ShelfView::animateStep);
     setAccessibleName(tr("Bookcase"));
+    connect(DGuiApplicationHelper::instance(), &DGuiApplicationHelper::themeTypeChanged, viewport(), qOverload<>(&QWidget::update));
 }
 
 void ShelfView::setBooks(const QList<Book> &books)
@@ -118,6 +119,17 @@ void ShelfView::setSizeLevel(int level)
     m_size = qBound(0, level, 2);
     m_covers.clear();
     relayout();
+}
+
+void ShelfView::setModern(bool modern)
+{
+    m_modern = modern;
+    viewport()->update();
+}
+
+bool ShelfView::darkTheme() const
+{
+    return DGuiApplicationHelper::instance()->themeType() == DGuiApplicationHelper::DarkType;
 }
 
 void ShelfView::setWood(Wood::Kind kind)
@@ -277,6 +289,17 @@ QRect ShelfView::globalRect(const QString &id) const
 
 void ShelfView::paintBackWall(QPainter &p, const QRectF &visible)
 {
+    if (m_modern) {
+        // A plain wall in the colour of the app, barely shaded at the top.
+        const bool dark = darkTheme();
+        const QColor wall = dark ? QColor(24, 24, 26) : QColor(246, 246, 247);
+        QLinearGradient g(visible.topLeft(), visible.bottomLeft());
+        g.setColorAt(0, dark ? wall.darker(115) : wall.darker(103));
+        g.setColorAt(0.25, wall);
+        g.setColorAt(1, wall);
+        p.fillRect(visible, g);
+        return;
+    }
     const Wood::Finish f = Wood::finish(m_wood);
     const QImage &tex = Wood::texture(m_wood, true);
     const qreal scroll = verticalScrollBar()->value();
@@ -308,6 +331,29 @@ void ShelfView::paintBackWall(QPainter &p, const QRectF &visible)
 
 void ShelfView::paintShelf(QPainter &p, const Row &row, qreal left, qreal right)
 {
+    if (m_modern) {
+        // A thin floating shelf with a soft shadow on the wall below it.
+        const bool dark = darkTheme();
+        const qreal inset = 14;
+        const QRectF top(left + inset, row.baseline - 4, right - left - 2 * inset, 8);
+        const QRectF front(top.left(), top.bottom(), top.width(), 7);
+        QLinearGradient shadow(0, front.bottom(), 0, front.bottom() + 22);
+        shadow.setColorAt(0, QColor(0, 0, 0, dark ? 150 : 38));
+        shadow.setColorAt(1, QColor(0, 0, 0, 0));
+        p.fillRect(QRectF(front.left() + 4, front.bottom(), front.width() - 8, 22), shadow);
+        // Contact shadow of the books on the shelf.
+        QLinearGradient contact(0, top.top() - 10, 0, top.top());
+        contact.setColorAt(0, QColor(0, 0, 0, 0));
+        contact.setColorAt(1, QColor(0, 0, 0, dark ? 70 : 22));
+        p.fillRect(QRectF(top.left(), top.top() - 10, top.width(), 10), contact);
+        p.setPen(Qt::NoPen);
+        p.setBrush(dark ? QColor(52, 52, 56) : QColor(255, 255, 255));
+        p.drawRoundedRect(top, 2, 2);
+        p.setBrush(dark ? QColor(34, 34, 37) : QColor(228, 228, 231));
+        p.drawRoundedRect(front, 2, 2);
+        p.fillRect(QRectF(top.left() + 2, top.top(), top.width() - 4, 1), dark ? QColor(255, 255, 255, 30) : QColor(255, 255, 255));
+        return;
+    }
     const Wood::Finish f = Wood::finish(m_wood);
     const QImage &tex = Wood::texture(m_wood, false);
     const qreal surfaceTop = row.baseline - kSurfaceBack;
@@ -351,6 +397,8 @@ void ShelfView::paintShelf(QPainter &p, const Row &row, qreal left, qreal right)
 
 void ShelfView::paintSides(QPainter &p)
 {
+    if (m_modern)
+        return; // floating shelves have no case around them
     const Wood::Finish f = Wood::finish(m_wood);
     const QImage &tex = Wood::texture(m_wood, true);
     const qreal scroll = verticalScrollBar()->value();
@@ -508,6 +556,20 @@ void ShelfView::paintBadges(QPainter &p, const Item &item, const QRectF &r)
 
 void ShelfView::paintLabel(QPainter &p, const Item &item, const Row &row)
 {
+    if (m_modern) {
+        // Just the title, small and quiet, under the shelf edge.
+        QFont f = font();
+        f.setPixelSize(11);
+        const QFontMetricsF fm(f);
+        const qreal maxW = item.rect.width() + kCoverGap - 6;
+        p.setFont(f);
+        QColor c = darkTheme() ? QColor(220, 220, 224) : QColor(60, 60, 66);
+        c.setAlphaF(0.85f);
+        p.setPen(c);
+        p.drawText(QRectF(item.rect.center().x() - maxW / 2, row.baseline + 14, maxW, fm.height()), Qt::AlignHCenter | Qt::AlignTop,
+                   fm.elidedText(item.book.title, Qt::ElideRight, maxW));
+        return;
+    }
     const qreal faceTop = row.baseline + kSurfaceFront;
     QFont f = font();
     f.setPixelSize(10);
@@ -545,19 +607,21 @@ void ShelfView::paintEmpty(QPainter &p)
     p.setPen(Qt::NoPen);
     p.setBrush(QColor(0, 0, 0, 70));
     p.drawRoundedRect(card.translated(3, 3), 10, 10);
-    p.setBrush(QColor(250, 244, 230));
+    const bool modernDark = m_modern && darkTheme();
+    p.setBrush(m_modern ? (modernDark ? QColor(40, 40, 44) : QColor(255, 255, 255)) : QColor(250, 244, 230));
     p.drawRoundedRect(card, 10, 10);
-    Icons::paint(&p, QStringLiteral("library"), QRectF(card.center().x() - 20, card.top() + 16, 40, 40), QColor(110, 70, 40));
+    Icons::paint(&p, QStringLiteral("library"), QRectF(card.center().x() - 20, card.top() + 16, 40, 40),
+                 m_modern ? (modernDark ? QColor(220, 220, 224) : QColor(70, 70, 76)) : QColor(110, 70, 40));
     QFont f = font();
     f.setPixelSize(17);
     f.setWeight(QFont::DemiBold);
     p.setFont(f);
-    p.setPen(QColor(60, 40, 25));
+    p.setPen(modernDark ? QColor(235, 235, 240) : m_modern ? QColor(40, 40, 46) : QColor(60, 40, 25));
     p.drawText(QRectF(card.left() + 10, card.top() + 62, card.width() - 20, 26), Qt::AlignCenter, m_emptyTitle);
     f.setPixelSize(12);
     f.setWeight(QFont::Normal);
     p.setFont(f);
-    p.setPen(QColor(100, 80, 60));
+    p.setPen(modernDark ? QColor(170, 170, 178) : m_modern ? QColor(100, 100, 108) : QColor(100, 80, 60));
     p.drawText(QRectF(card.left() + 16, card.top() + 90, card.width() - 32, 50), Qt::AlignHCenter | Qt::AlignTop | Qt::TextWordWrap, m_emptyHint);
 }
 

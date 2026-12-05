@@ -14,6 +14,8 @@
 #include <QUrl>
 #include <QtMath>
 
+#include <DGuiApplicationHelper>
+
 namespace DBooks {
 
 namespace {
@@ -96,6 +98,7 @@ BookView::BookView(QWidget *parent)
         Q_EMIT currentChanged();
     });
     m_wheelClock.start();
+    connect(Dtk::Gui::DGuiApplicationHelper::instance(), &Dtk::Gui::DGuiApplicationHelper::themeTypeChanged, this, qOverload<>(&QWidget::update));
     m_sound = new PageSound(this);
 }
 

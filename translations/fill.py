@@ -282,6 +282,9 @@ T = [
 ('Back to the library', 'Volver a la biblioteca', '返回图书馆', 'Voltar à biblioteca', 'Torna alla biblioteca', 'Retour à la bibliothèque'),
 ('Notes', 'Notas', '笔记', 'Notas', 'Note', 'Notes'),
 ('List the highlights and notes of the book', 'Lista los subrayados y notas del libro', '列出本书的标注和笔记', 'Lista os destaques e notas do livro', 'Elenca le evidenziazioni e le note del libro', 'Liste les surlignages et notes du livre'),
+('Finish', 'Acabado', '饰面', 'Acabamento', 'Finitura', 'Finition'),
+('Modern', 'Moderna', '现代', 'Moderna', 'Moderna', 'Moderne'),
+('Plain shelves in the light or dark colours of the app', 'Estantes lisos en los colores claros u oscuros de la app', '使用应用浅色或深色的简洁书架', 'Prateleiras lisas nas cores claras ou escuras da aplicação', 'Scaffali semplici nei colori chiari o scuri dell’app', 'Étagères sobres aux couleurs claires ou sombres de l’application'),
 ]
 
 def main():
