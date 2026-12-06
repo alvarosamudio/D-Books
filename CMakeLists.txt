@@ -49,6 +49,7 @@ add_executable(dbooks
     src/library/shelfview.cpp src/library/shelfview.h
     src/library/shelvespanel.cpp src/library/shelvespanel.h
     src/library/wood.cpp src/library/wood.h
+    src/reader/bookribbon.cpp src/reader/bookribbon.h
     src/reader/bookview.cpp src/reader/bookview.h
     src/reader/openanimation.cpp src/reader/openanimation.h
     src/reader/pageprovider.cpp src/reader/pageprovider.h
