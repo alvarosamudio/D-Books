@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "openanimation.h"
+#include "bookribbon.h"
 
 #include <QLinearGradient>
 #include <QPainter>
@@ -71,6 +72,9 @@ void OpenAnimation::paintEvent(QPaintEvent *)
         p.setBrush(QColor(0, 0, 0, 20));
         p.drawRoundedRect(r.adjusted(-i * 2.0, -i, i * 2.0, i * 3.0), 6 + i, 6 + i);
     }
+    // The ribbon, between the pages: only its tail shows below them.
+    if (m_ribbon.isValid())
+        BookRibbon::forPage(r).paint(p, m_ribbon);
     // The first page, revealed under the cover.
     p.fillRect(r, m_paper);
     QLinearGradient gutter(r.left(), 0, r.left() + r.width() * 0.08, 0);

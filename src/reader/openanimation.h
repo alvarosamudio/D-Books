@@ -19,6 +19,8 @@ public:
     OpenAnimation(QWidget *parent, const QPixmap &background, const QPixmap &cover, const QRectF &from, const QRectF &to,
                   const QColor &paper, const QColor &board, bool opening, bool swing = true);
     void start(int ms = 750);
+    // The ribbon bookmark hanging out at the foot of the book (none if invalid).
+    void setRibbon(const QColor &color) { m_ribbon = color; }
 
 Q_SIGNALS:
     void finished();
@@ -31,6 +33,7 @@ private:
     QPixmap m_cover;
     QRectF m_from, m_to;
     QColor m_paper, m_board;
+    QColor m_ribbon;
     bool m_opening;
     bool m_swing;
     qreal m_t = 0;

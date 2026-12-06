@@ -1286,6 +1286,8 @@ void MainWindow::openBook(const QString &id, bool animate)
         const QRectF page = target.translated(m_view->mapTo(m_pages, QPoint(0, 0)) - QPoint(0, libTop));
         const QPixmap cover = m_shelf->coverPixmap(id, int(page.height()));
         auto *anim = new OpenAnimation(m_pages, before, cover, from, page, m_settings.paper(), board, true, !closed);
+        if (!closed)
+            anim->setRibbon(m_view->ribbonColor());
         anim->setGeometry(libArea);
         connect(anim, &OpenAnimation::finished, anim, &QObject::deleteLater);
         anim->start();
@@ -1321,6 +1323,7 @@ void MainWindow::closeBook(bool animate, bool ribbonLaid)
     // Closed after the last page, the back cover flies back to the shelf.
     const bool onBack = m_view->isClosedAtBack();
     const QColor backBoard = m_view->boardColor();
+    const QColor ribbon = m_view->ribbonColor();
     const QRectF page = (wasClosed ? m_view->coverRect() : m_view->pageRect()).translated(m_view->mapTo(m_pages, QPoint(0, 0)) - QPoint(0, readTop));
     const QColor paper = m_settings.paper();
     m_view->setProvider(nullptr, QColor(), QString());
@@ -1351,6 +1354,8 @@ void MainWindow::closeBook(bool animate, bool ribbonLaid)
         const Book *b = Library::instance()->find(id);
         QColor board = b && b->color.isValid() ? b->color.darker(170) : QColor(80, 30, 20);
         auto *anim = new OpenAnimation(m_pages, before, cover, to, page, paper, board, false, !wasClosed);
+        if (!wasClosed)
+            anim->setRibbon(ribbon);
         anim->setGeometry(readArea);
         connect(anim, &OpenAnimation::finished, anim, &QObject::deleteLater);
         anim->start(650);
