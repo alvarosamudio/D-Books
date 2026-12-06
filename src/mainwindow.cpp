@@ -1304,6 +1304,9 @@ void MainWindow::closeBook(bool animate)
     const QRect readArea(0, readTop, m_pages->width(), m_pages->height() - readTop);
     const QPixmap before = animate ? m_pages->grab(readArea) : QPixmap();
     const bool wasClosed = m_view->isClosed();
+    // Closed after the last page, the back cover flies back to the shelf.
+    const bool onBack = m_view->isClosedAtBack();
+    const QColor backBoard = m_view->boardColor();
     const QRectF page = (wasClosed ? m_view->coverRect() : m_view->pageRect()).translated(m_view->mapTo(m_pages, QPoint(0, 0)) - QPoint(0, readTop));
     const QColor paper = m_settings.paper();
     m_view->setProvider(nullptr, QColor(), QString());
@@ -1319,7 +1322,18 @@ void MainWindow::closeBook(bool animate)
         if (shelfRect.isEmpty())
             return;
         const QRect to(m_pages->mapFromGlobal(shelfRect.topLeft()) - QPoint(0, readTop), shelfRect.size());
-        const QPixmap cover = m_shelf->coverPixmap(id, int(page.height()));
+        QPixmap cover = m_shelf->coverPixmap(id, int(page.height()));
+        if (onBack) {
+            QPixmap plain(page.size().toSize() * devicePixelRatioF());
+            plain.setDevicePixelRatio(devicePixelRatioF());
+            QPainter painter(&plain);
+            QLinearGradient leather(0, 0, page.width(), page.height());
+            leather.setColorAt(0, backBoard.lighter(108));
+            leather.setColorAt(1, backBoard.darker(118));
+            painter.fillRect(QRectF(QPointF(0, 0), page.size()), leather);
+            painter.end();
+            cover = plain;
+        }
         const Book *b = Library::instance()->find(id);
         QColor board = b && b->color.isValid() ? b->color.darker(170) : QColor(80, 30, 20);
         auto *anim = new OpenAnimation(m_pages, before, cover, to, page, paper, board, false, !wasClosed);
