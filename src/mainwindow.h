@@ -75,7 +75,8 @@ private:
 
     // Reader.
     void openBook(const QString &id, bool animate);
-    void closeBook(bool animate);
+    // ribbonLaid: the ribbon bookmark is already in place (it is laid first).
+    void closeBook(bool animate, bool ribbonLaid = false);
     void onPageChanged();
     void saveProgress();
     void toggleBookmark();

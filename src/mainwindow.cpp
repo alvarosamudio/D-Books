@@ -1292,10 +1292,24 @@ void MainWindow::openBook(const QString &id, bool animate)
     }
 }
 
-void MainWindow::closeBook(bool animate)
+void MainWindow::closeBook(bool animate, bool ribbonLaid)
 {
     if (!m_provider)
         return;
+    if (animate && !ribbonLaid) {
+        // The ribbon bookmark goes in where reading stopped, then the book
+        // goes back to the shelf (unless another one was opened meanwhile).
+        if (m_view->isPlacingRibbon())
+            return;
+        if (!m_view->isClosed()) {
+            const QString id = m_bookId;
+            m_view->placeRibbon([this, id] {
+                if (m_provider && m_bookId == id)
+                    closeBook(true, true);
+            });
+            return;
+        }
+    }
     if (isFullScreen())
         toggleFullScreen();
     saveProgress();
