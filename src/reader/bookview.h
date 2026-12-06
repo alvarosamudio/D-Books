@@ -161,6 +161,7 @@ private:
     bool m_selecting = false;
     bool m_selectCandidate = false;
     bool m_closed = false;
+    bool m_atBack = false; // the closed or turning board is the back one
     bool m_boardTurning = false;
     bool m_boardOpening = true;
     qreal m_boardT = 0; // 0 = closed, 1 = open

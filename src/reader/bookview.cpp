@@ -972,10 +972,14 @@ void BookView::paintEvent(QPaintEvent *)
     }
 }
 
-// The front board is stiff: it does not bend like paper but turns whole
-// around the spine, in perspective, showing the inside of the cover.
+// The boards are stiff: they do not bend like paper but turn whole around
+// the spine, in perspective. The front board shows the inside of the cover
+// as it opens; after the last page the back board rises from under the last
+// page (carrying it, when there is one) and closes over the left one, showing
+// the outside of the back cover.
 void BookView::paintBoard(QPainter &p, qreal open)
 {
+    const bool back = m_atBack;
     const qreal w = m_rightRect.width(), h = m_rightRect.height();
     // The view draws back a little while the board is up, so the rising
     // edge (closer to the reader, so larger) stays inside the window.
@@ -985,42 +989,51 @@ void BookView::paintBoard(QPainter &p, qreal open)
     p.scale(zoomOut, zoomOut);
     p.translate(-rect().center());
     // The closed book sits in the middle and slides to its place as it opens.
-    const qreal dx = m_two ? -w / 2 * (1 - open) : 0;
-    const QRectF page = m_rightRect.translated(dx, 0);
-    const qreal spine = page.left();
+    // Closed on its back, the spine is on the right.
+    const qreal dx = m_two ? (back ? 1 : -1) * w / 2 * (1 - open) : 0;
+    const QRectF page = ((back && m_two) ? m_leftRect : m_rightRect).translated(dx, 0);
+    const qreal spine = back ? page.right() : page.left();
     const qreal over = 8; // the boards are a little larger than the pages
-    // Back board and the block of pages.
+    // The other board and the block of pages.
     const qreal block = blockThickness();
-    const QRectF back = page.adjusted(-2, -over, 5 + block, over + block * 0.35);
+    const QRectF base = back ? page.adjusted(-5 - block, -over, 2, over + block * 0.35)
+                             : page.adjusted(-2, -over, 5 + block, over + block * 0.35);
     for (int i = 5; i >= 1; --i) {
         p.setPen(Qt::NoPen);
         p.setBrush(QColor(0, 0, 0, 24));
-        p.drawRoundedRect(back.adjusted(-i * 2.0, -i * 1.2, i * 2.0, i * 3.0), 6 + i, 6 + i);
+        p.drawRoundedRect(base.adjusted(-i * 2.0, -i * 1.2, i * 2.0, i * 3.0), 6 + i, 6 + i);
     }
     p.setPen(QPen(m_board.darker(170), 1));
     p.setBrush(m_board.darker(115));
-    p.drawRoundedRect(back, 5, 5);
+    p.drawRoundedRect(base, 5, 5);
     const QColor edge = m_settings.paper().darker(112);
     p.setPen(QPen(edge.darker(118), 0.7));
-    // The closed block of pages shows on the right and at the foot.
+    // The closed block of pages shows on the free side and at the foot.
     for (int i = int(block); i >= 1; --i) {
         p.setBrush(i % 2 ? edge : edge.lighter(104));
-        p.drawRect(page.adjusted(0, 0, 3 + i, over * 0.5 + i * 0.35));
+        p.drawRect(back ? page.adjusted(-3 - i, 0, 0, over * 0.5 + i * 0.35) : page.adjusted(0, 0, 3 + i, over * 0.5 + i * 0.35));
     }
-    paintFace(p, page, m_spread.right, faceFor(m_spread, true));
-    QLinearGradient hinge(spine, 0, spine + w * 0.08, 0);
+    // The page the board turns over: the first one, or the last left one.
+    if (back && m_two)
+        paintFace(p, page, m_spread.left, faceFor(m_spread, false));
+    else
+        paintFace(p, page, m_spread.right, faceFor(m_spread, true));
+    const qreal hingeW = w * 0.08;
+    QLinearGradient hinge(spine, 0, back ? spine - hingeW : spine + hingeW, 0);
     hinge.setColorAt(0, QColor(0, 0, 0, 90));
     hinge.setColorAt(1, QColor(0, 0, 0, 0));
-    p.fillRect(QRectF(spine, page.top(), w * 0.08, h), hinge);
-    // Shadow the turning board casts on the first page.
+    p.fillRect(QRectF(back ? spine - hingeW : spine, page.top(), hingeW, h), hinge);
+    // Shadow the turning board casts on the page.
     if (open > 0 && open < 1) {
         QColor shade(0, 0, 0, int(110 * std::sin(open * M_PI)));
         p.fillRect(page, shade);
     }
 
-    // The board, turned by open * 180 degrees around the spine; its free edge
-    // lifts towards the reader (it looks larger while it rises).
-    const qreal angle = 180.0 * open;
+    // The board, turned around the spine from the right to the left; its free
+    // edge lifts towards the reader (it looks larger while it rises). The
+    // front board lies on the right while closed; the back one while open.
+    const qreal turned = back ? 1 - open : open;
+    const qreal angle = 180.0 * turned;
     QTransform t;
     t.translate(spine, page.center().y());
     t.rotate(angle, Qt::YAxis, 6 * w);
@@ -1030,9 +1043,11 @@ void BookView::paintBoard(QPainter &p, qreal open)
     const QRectF board(0, 0, w + 3, h + 2 * over);
     QPainterPath shape;
     shape.addRoundedRect(board, 5, 5);
-    if (angle < 90) {
+    p.setClipPath(shape);
+    // How far the visible side has turned away from lying flat.
+    const qreal away = angle < 90 ? turned : 1 - turned;
+    if (!back && angle < 90) {
         // Front: the cover picture, filling the board.
-        p.setClipPath(shape);
         p.fillRect(board, m_board);
         if (!m_cover.isNull()) {
             // The whole cover, never cropped: nearly equal proportions fill
@@ -1047,24 +1062,46 @@ void BookView::paintBoard(QPainter &p, qreal open)
             }
             p.drawImage(target, m_cover);
         }
-        // Groove of the hinge, gloss, and darkening as it turns away.
+    } else if (back && angle >= 90) {
+        // Outside of the back cover: plain board, drawn the right way round
+        // (the turn mirrors it), so its hinge is now on the right.
+        p.translate(board.width(), 0);
+        p.scale(-1, 1);
+        QLinearGradient leather(board.topLeft(), board.bottomRight());
+        leather.setColorAt(0, m_board.lighter(108));
+        leather.setColorAt(1, m_board.darker(118));
+        p.fillRect(board, leather);
+    } else if (back && m_two) {
+        // Inside of the back board under the last right page (printed or
+        // blank, as it was shown), which turns with it.
+        p.fillRect(board, m_board.darker(110));
+        paintFace(p, QRectF(0, over, w, h), m_spread.right, faceFor(m_spread, true));
+    } else {
+        // Inside of the cover: board edges around the endpaper.
+        p.fillRect(board, m_board.darker(110));
+        paintFace(p, board.adjusted(5, over, -6, -over), PageRef{}, Face::Endpaper);
+    }
+    if (angle < 90 ? !back : back) {
+        // Outside: groove of the hinge, gloss, and darkening as it turns away.
         QLinearGradient groove(0, 0, board.width() * 0.07, 0);
         groove.setColorAt(0, QColor(0, 0, 0, 120));
         groove.setColorAt(0.45, QColor(0, 0, 0, 40));
         groove.setColorAt(0.6, QColor(255, 255, 255, 60));
         groove.setColorAt(1, QColor(255, 255, 255, 0));
+        QTransform hingeSide;
+        if (back) // the hinge is on the right of the mirrored back cover
+            hingeSide = QTransform(-1, 0, 0, 1, board.width(), 0);
+        p.save();
+        p.setTransform(hingeSide, true);
         p.fillRect(QRectF(0, 0, board.width() * 0.07, board.height()), groove);
+        p.restore();
         QLinearGradient gloss(board.topLeft(), board.bottomRight());
         gloss.setColorAt(0, QColor(255, 255, 255, 40));
         gloss.setColorAt(0.5, QColor(255, 255, 255, 0));
         p.fillRect(board, gloss);
-        p.fillRect(board, QColor(0, 0, 0, int(150 * open * 2 * 0.9)));
+        p.fillRect(board, QColor(0, 0, 0, int(150 * away * 2 * 0.9)));
     } else {
-        // Inside of the cover: board edges around the endpaper.
-        p.setClipPath(shape);
-        p.fillRect(board, m_board.darker(110));
-        paintFace(p, board.adjusted(5, over, -6, -over), PageRef{}, Face::Endpaper);
-        p.fillRect(board, QColor(0, 0, 0, int(120 * (1 - open) * 2)));
+        p.fillRect(board, QColor(0, 0, 0, int(120 * away * 2)));
     }
     p.setClipping(false);
     p.setPen(QPen(QColor(0, 0, 0, 110), 1));
