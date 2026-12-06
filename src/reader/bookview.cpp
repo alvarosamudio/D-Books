@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "bookview.h"
+#include "bookribbon.h"
 #include "pagesound.h"
 
 #include <QDebug>
@@ -99,6 +100,24 @@ BookView::BookView(QWidget *parent)
         update();
         Q_EMIT currentChanged();
     });
+    connect(&m_ribbonAnim, &QVariantAnimation::valueChanged, this, [this](const QVariant &v) {
+        m_ribbonT = v.toReal();
+        update();
+    });
+    connect(&m_ribbonAnim, &QVariantAnimation::finished, this, [this] {
+        if (!m_placingRibbon)
+            return;
+        // A short rest with the ribbon in place before the book closes.
+        QTimer::singleShot(m_settings.turn == ReaderSettings::None ? 0 : 160, this, [this] {
+            if (!m_placingRibbon)
+                return;
+            m_placingRibbon = false;
+            const std::function<void()> done = std::move(m_ribbonDone);
+            m_ribbonDone = nullptr;
+            if (done)
+                done();
+        });
+    });
     m_wheelClock.start();
     connect(Dtk::Gui::DGuiApplicationHelper::instance(), &Dtk::Gui::DGuiApplicationHelper::themeTypeChanged, this, qOverload<>(&QWidget::update));
     m_sound = new PageSound(this);
@@ -116,6 +135,11 @@ void BookView::setProvider(PageProvider *provider, const QColor &boardColor, con
     m_cover = cover;
     m_closed = closed && provider;
     m_atBack = false;
+    // A book opened where reading stopped shows the ribbon there.
+    m_ribbonAnim.stop();
+    m_placingRibbon = false;
+    m_ribbonDone = nullptr;
+    m_ribbonT = provider && !m_closed && !position.isEmpty() ? 1 : 0;
     m_provider = provider;
     m_board = boardColor.isValid() ? boardColor : QColor(110, 40, 30);
     m_position = position;
@@ -254,6 +278,8 @@ void BookView::setCurrentSpread(const Spread &s)
 {
     if (!s.isValid())
         return;
+    if (!(s == m_spread))
+        liftRibbon();
     m_spread = s;
     m_selFrom = m_selTo = -1;
     m_position = m_provider->position(firstOf(s));
@@ -288,6 +314,62 @@ QRectF BookView::coverRect() const
     return m_rightRect.translated(shift, 0).adjusted(0, -8, 6, 8);
 }
 
+QColor BookView::ribbonColor() const
+{
+    return BookRibbon::colorFor(m_board);
+}
+
+void BookView::liftRibbon()
+{
+    if (m_placingRibbon || m_ribbonT <= 0)
+        return;
+    if (m_ribbonAnim.state() == QAbstractAnimation::Running && m_ribbonAnim.endValue().toReal() == 0)
+        return;
+    m_ribbonAnim.stop();
+    m_ribbonAnim.setStartValue(m_ribbonT);
+    m_ribbonAnim.setEndValue(0.0);
+    m_ribbonAnim.setEasingCurve(QEasingCurve::InCubic);
+    m_ribbonAnim.setDuration(m_settings.turn == ReaderSettings::None ? 1 : 280);
+    m_ribbonAnim.start();
+}
+
+void BookView::placeRibbon(std::function<void()> done)
+{
+    if (m_placingRibbon)
+        return;
+    if (!m_provider || m_closed || m_boardTurning) {
+        if (done)
+            done();
+        return;
+    }
+    // A turn under way settles first; the ribbon goes where it lands.
+    if (m_turning) {
+        m_queued = 0;
+        m_anim.stop();
+        m_dragging = false;
+        m_pressed = false;
+        unsetCursor();
+        finishTurn();
+    }
+    clearSelection();
+    m_placingRibbon = true;
+    m_ribbonDone = std::move(done);
+    m_ribbonAnim.stop();
+    m_ribbonAnim.setStartValue(m_ribbonT);
+    m_ribbonAnim.setEndValue(1.0);
+    // It slides down the fold from the headband and falls out at the foot.
+    m_ribbonAnim.setEasingCurve(QEasingCurve::InOutSine);
+    m_ribbonAnim.setDuration(m_settings.turn == ReaderSettings::None ? 1 : qMax(1, int(560 * (1 - m_ribbonT))));
+    m_ribbonAnim.start();
+}
+
+void BookView::paintRibbon(QPainter &p)
+{
+    if (m_ribbonT <= 0 || m_rightRect.isEmpty())
+        return;
+    BookRibbon::forPage(m_rightRect).paint(p, ribbonColor(), m_ribbonT);
+}
+
 void BookView::dropBoard()
 {
     if (!m_closed && !m_boardTurning)
@@ -309,6 +391,7 @@ void BookView::startBoard(bool opening, bool back)
     m_boardTurning = true;
     m_closed = false;
     m_atBack = back;
+    liftRibbon();
     // The front board turns over the first pages; the back one over the
     // last pages, which are already shown.
     if (!back)
@@ -590,6 +673,7 @@ void BookView::startTurn(bool forward)
     const Spread target = forward ? following(m_spread) : preceding(m_spread);
     if (!target.isValid())
         return;
+    liftRibbon();
     if (m_settings.turn == ReaderSettings::None || m_zoom > 1.0) {
         setCurrentSpread(target);
         return;
@@ -990,6 +1074,7 @@ void BookView::paintEvent(QPaintEvent *)
                 p.drawRect(QRectF(m_selPage.left() + f.x() * m_selPage.width(), m_selPage.top() + f.y() * m_selPage.height(),
                                   f.width() * m_selPage.width(), f.height() * m_selPage.height()));
         }
+        paintRibbon(p);
         return;
     }
     switch (m_turnStyle) {
@@ -1011,6 +1096,7 @@ void BookView::paintEvent(QPaintEvent *)
         paintCurl(p, m_useCorner ? m_corner : cornerPath(m_t));
         break;
     }
+    paintRibbon(p);
 }
 
 // The boards are stiff: they do not bend like paper but turn whole around
@@ -1241,6 +1327,7 @@ void BookView::mouseMoveEvent(QMouseEvent *event)
         m_turning = true;
         m_useCorner = true;
         m_dragging = true;
+        liftRibbon();
         m_provider->setBusy(true);
         setCursor(Qt::ClosedHandCursor);
     }

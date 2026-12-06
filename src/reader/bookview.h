@@ -11,6 +11,7 @@
 #include <QElapsedTimer>
 
 #include <cmath>
+#include <functional>
 #include <QPointer>
 #include <QTimer>
 #include <QVariantAnimation>
@@ -54,6 +55,13 @@ public:
     // On the last pages, or closed after them.
     bool atEnd() const;
     QColor boardColor() const { return m_board; }
+
+    // The ribbon bookmark marks where reading stopped: it lies on the pages
+    // the book opens at, and slips away as soon as another page is turned.
+    // placeRibbon lays it down in the pages shown, then calls done.
+    void placeRibbon(std::function<void()> done);
+    bool isPlacingRibbon() const { return m_placingRibbon; }
+    QColor ribbonColor() const;
     // Length of the book in printed pages: the block of pages is as thick.
     void setBookLength(int pages) { m_length = pages; update(); }
 
@@ -142,6 +150,9 @@ private:
     void startBoard(bool opening, bool back = false);
     // Stops a board turn at once, leaving the book open.
     void dropBoard();
+    // The ribbon slips out of the pages being left.
+    void liftRibbon();
+    void paintRibbon(QPainter &p);
     QImage pageImage(PageRef ref, const QRectF &rect);
     // Point as fractions of the page shown in rect (fixed pages keep their proportions).
     QPointF pageFraction(const QRectF &rect, PageRef ref, const QPointF &pos) const;
@@ -175,6 +186,10 @@ private:
     bool m_boardOpening = true;
     qreal m_boardT = 0; // 0 = closed, 1 = open
     QVariantAnimation m_boardAnim;
+    qreal m_ribbonT = 0; // how much of the ribbon lies on the pages (0..1)
+    bool m_placingRibbon = false;
+    std::function<void()> m_ribbonDone;
+    QVariantAnimation m_ribbonAnim;
     ReaderSettings m_settings;
     QColor m_board;
     Spread m_spread;
