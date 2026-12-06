@@ -34,8 +34,9 @@ public:
     PageRef current() const;
     // Last page shown (right page of the spread when there is one).
     PageRef lastShown() const { return m_spread.right.isValid() ? m_spread.right : m_spread.left; }
-    // Empty while the book is closed (it opens closed again next time).
-    QString currentPosition() const { return m_closed ? QString() : m_position; }
+    // Empty while the book is closed on its front cover (it opens closed
+    // again next time); closed on its back cover it keeps the last page.
+    QString currentPosition() const { return m_closed && !m_atBack ? QString() : m_position; }
     void goTo(PageRef page);
     void goToPosition(const QString &position);
     bool canGoBack() const { return !m_back.isEmpty(); }
@@ -48,6 +49,11 @@ public:
     // The front cover of the closed book, in widget coordinates.
     QRectF coverRect() const;
     bool isClosed() const { return m_closed; }
+    // Closed after the last page, showing its back cover.
+    bool isClosedAtBack() const { return m_closed && m_atBack; }
+    // On the last pages, or closed after them.
+    bool atEnd() const;
+    QColor boardColor() const { return m_board; }
     // Length of the book in printed pages: the block of pages is as thick.
     void setBookLength(int pages) { m_length = pages; update(); }
 
@@ -130,9 +136,12 @@ private:
     void paintSpread(QPainter &p, const Spread &s, qreal dx);
     void paintGutter(QPainter &p, qreal dx);
     void paintCurl(QPainter &p, const QPointF &corner);
-    // The closed book (open = 0) or its front board turning on the spine.
+    // The closed book (open = 0) or one of its boards turning on the spine:
+    // the front one, or the back one after the last page (m_atBack).
     void paintBoard(QPainter &p, qreal open);
-    void startBoard(bool opening);
+    void startBoard(bool opening, bool back = false);
+    // Stops a board turn at once, leaving the book open.
+    void dropBoard();
     QImage pageImage(PageRef ref, const QRectF &rect);
     // Point as fractions of the page shown in rect (fixed pages keep their proportions).
     QPointF pageFraction(const QRectF &rect, PageRef ref, const QPointF &pos) const;

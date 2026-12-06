@@ -1398,7 +1398,7 @@ void MainWindow::saveProgress()
     copy.position = m_view->currentPosition();
     copy.progress = m_provider->progress(m_view->current());
     copy.lastOpened = QDateTime::currentDateTime();
-    if (!m_view->canGoNext())
+    if (m_view->atEnd())
         copy.finished = true;
     copy.readSeconds += m_pendingSeconds;
     copy.pagesTurned += m_pendingPages;

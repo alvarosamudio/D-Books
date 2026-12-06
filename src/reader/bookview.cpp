@@ -92,8 +92,10 @@ BookView::BookView(QWidget *parent)
         m_closed = !m_boardOpening;
         if (m_provider)
             m_provider->setBusy(false);
-        if (m_boardOpening)
+        if (m_boardOpening && !m_atBack)
             setCurrentSpread(spreadAt(m_provider->first()));
+        if (m_boardOpening)
+            m_atBack = false;
         update();
         Q_EMIT currentChanged();
     });
@@ -113,6 +115,7 @@ void BookView::setProvider(PageProvider *provider, const QColor &boardColor, con
     m_boardTurning = false;
     m_cover = cover;
     m_closed = closed && provider;
+    m_atBack = false;
     m_provider = provider;
     m_board = boardColor.isValid() ? boardColor : QColor(110, 40, 30);
     m_position = position;
@@ -198,11 +201,9 @@ void BookView::goTo(PageRef page)
     m_turning = false;
     m_queued = 0;
     const Spread target = spreadAt(page);
-    if (m_closed && target.isValid()) {
+    if ((m_closed || m_boardTurning) && target.isValid()) {
         // A jump opens the closed book at once.
-        m_boardAnim.stop();
-        m_boardTurning = false;
-        m_closed = false;
+        dropBoard();
         setCurrentSpread(target);
         return;
     }
@@ -223,6 +224,7 @@ void BookView::goBack()
         return;
     m_forwardStack << m_position;
     const QString pos = m_back.takeLast();
+    dropBoard();
     m_anim.stop();
     m_turning = false;
     setCurrentSpread(spreadAt(m_provider->fromPosition(pos)));
@@ -235,6 +237,7 @@ void BookView::goForward()
         return;
     m_back << m_position;
     const QString pos = m_forwardStack.takeLast();
+    dropBoard();
     m_anim.stop();
     m_turning = false;
     setCurrentSpread(spreadAt(m_provider->fromPosition(pos)));
@@ -260,13 +263,23 @@ void BookView::setCurrentSpread(const Spread &s)
 
 bool BookView::canGoNext() const
 {
-    return m_provider && (m_closed || following(m_spread).isValid());
+    // From the last pages the book closes on its back cover.
+    return m_provider && !(m_closed && m_atBack);
 }
 
 bool BookView::canGoPrevious() const
 {
-    // From the first pages the book closes.
-    return m_provider && !m_closed;
+    // From the first pages the book closes on its front cover.
+    return m_provider && !(m_closed && !m_atBack);
+}
+
+bool BookView::atEnd() const
+{
+    if (!m_provider)
+        return false;
+    if (m_closed || m_boardTurning)
+        return m_atBack;
+    return !following(m_spread).isValid();
 }
 
 QRectF BookView::coverRect() const
@@ -275,14 +288,31 @@ QRectF BookView::coverRect() const
     return m_rightRect.translated(shift, 0).adjusted(0, -8, 6, 8);
 }
 
-void BookView::startBoard(bool opening)
+void BookView::dropBoard()
+{
+    if (!m_closed && !m_boardTurning)
+        return;
+    m_boardAnim.stop();
+    if (m_boardTurning && m_provider)
+        m_provider->setBusy(false);
+    m_boardTurning = false;
+    m_closed = false;
+    m_atBack = false;
+    update();
+}
+
+void BookView::startBoard(bool opening, bool back)
 {
     if (!m_provider || m_boardTurning)
         return;
     m_boardOpening = opening;
     m_boardTurning = true;
     m_closed = false;
-    m_spread = spreadAt(m_provider->first());
+    m_atBack = back;
+    // The front board turns over the first pages; the back one over the
+    // last pages, which are already shown.
+    if (!back)
+        m_spread = spreadAt(m_provider->first());
     m_provider->setBusy(true);
     m_boardAnim.stop();
     // Developer aid: DBOOKS_BOARD=<0..1> freezes the cover turn (screenshots).
@@ -503,7 +533,8 @@ void BookView::next()
     if (m_boardTurning)
         return;
     if (m_closed) {
-        startBoard(true);
+        if (!m_atBack)
+            startBoard(true);
         return;
     }
     if (m_turning) {
@@ -511,13 +542,23 @@ void BookView::next()
             ++m_queued;
         return;
     }
+    // After the last pages the back board closes the book.
+    if (!following(m_spread).isValid()) {
+        startBoard(false, true);
+        return;
+    }
     startTurn(true);
 }
 
 void BookView::previous()
 {
-    if (m_boardTurning || m_closed)
+    if (m_boardTurning)
         return;
+    if (m_closed) {
+        if (m_atBack)
+            startBoard(true, true);
+        return;
+    }
     if (!m_turning && !preceding(m_spread).isValid()) {
         startBoard(false);
         return;
@@ -1241,7 +1282,10 @@ void BookView::mouseReleaseEvent(QMouseEvent *event)
         return;
     }
     if (m_closed && (pos - m_pressPos).manhattanLength() < 8) {
-        next();
+        if (m_atBack)
+            previous();
+        else
+            next();
         return;
     }
     if (m_selecting) {
