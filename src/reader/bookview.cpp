@@ -355,6 +355,13 @@ void BookView::placeRibbon(std::function<void()> done)
     m_placingRibbon = true;
     m_ribbonDone = std::move(done);
     m_ribbonAnim.stop();
+    // Developer aid: DBOOKS_RIBBON=<0..1> freezes the ribbon on its way (screenshots).
+    static const double freeze = qEnvironmentVariable("DBOOKS_RIBBON").toDouble();
+    if (freeze > 0) {
+        m_ribbonT = freeze;
+        update();
+        return;
+    }
     m_ribbonAnim.setStartValue(m_ribbonT);
     m_ribbonAnim.setEndValue(1.0);
     // It slides down the fold from the headband and falls out at the foot.
