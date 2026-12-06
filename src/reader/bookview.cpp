@@ -219,7 +219,7 @@ PageRef BookView::current() const
 
 void BookView::goTo(PageRef page)
 {
-    if (!m_provider || !page.isValid())
+    if (!m_provider || !page.isValid() || m_placingRibbon)
         return;
     m_anim.stop();
     m_turning = false;
@@ -244,7 +244,7 @@ void BookView::goTo(PageRef page)
 
 void BookView::goBack()
 {
-    if (!m_provider || m_back.isEmpty())
+    if (!m_provider || m_back.isEmpty() || m_placingRibbon)
         return;
     m_forwardStack << m_position;
     const QString pos = m_back.takeLast();
@@ -257,7 +257,7 @@ void BookView::goBack()
 
 void BookView::goForward()
 {
-    if (!m_provider || m_forwardStack.isEmpty())
+    if (!m_provider || m_forwardStack.isEmpty() || m_placingRibbon)
         return;
     m_back << m_position;
     const QString pos = m_forwardStack.takeLast();
@@ -613,7 +613,7 @@ void BookView::resizeEvent(QResizeEvent *event)
 
 void BookView::next()
 {
-    if (m_boardTurning)
+    if (m_boardTurning || m_placingRibbon)
         return;
     if (m_closed) {
         if (!m_atBack)
@@ -635,7 +635,7 @@ void BookView::next()
 
 void BookView::previous()
 {
-    if (m_boardTurning)
+    if (m_boardTurning || m_placingRibbon)
         return;
     if (m_closed) {
         if (m_atBack)
@@ -1243,6 +1243,8 @@ void BookView::paintBoard(QPainter &p, qreal open)
 void BookView::mousePressEvent(QMouseEvent *event)
 {
     setFocus();
+    if (m_placingRibbon)
+        return;
     if (event->button() == Qt::BackButton) {
         goBack();
         return;
