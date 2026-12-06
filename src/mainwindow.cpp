@@ -1344,7 +1344,9 @@ void MainWindow::onPageChanged()
     } else {
         text = tr("Counting pages…");
     }
-    if (m_view->isClosed())
+    if (m_view->isClosedAtBack())
+        text = tr("Back cover");
+    else if (m_view->isClosed())
         text = tr("Cover");
     // Reading time: what passed since the last page, unless it was a long pause.
     const QString position = m_view->currentPosition();

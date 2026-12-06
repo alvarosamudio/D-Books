@@ -1009,6 +1009,10 @@
         <source>Plain shelves in the light or dark colours of the app</source>
         <translation>使用应用浅色或深色的简洁书架</translation>
     </message>
+    <message>
+        <source>Back cover</source>
+        <translation>封底</translation>
+    </message>
 </context>
 <context>
     <name>DBooks::PageProvider</name>

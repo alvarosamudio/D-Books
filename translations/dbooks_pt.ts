@@ -1009,6 +1009,10 @@
         <source>Plain shelves in the light or dark colours of the app</source>
         <translation>Prateleiras lisas nas cores claras ou escuras da aplicação</translation>
     </message>
+    <message>
+        <source>Back cover</source>
+        <translation>Contracapa</translation>
+    </message>
 </context>
 <context>
     <name>DBooks::PageProvider</name>
