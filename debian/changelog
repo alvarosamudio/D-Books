@@ -1,3 +1,12 @@
+dbooks (2026.12.24-1) unstable; urgency=medium
+
+  * Turning past the last page closes the book on its back cover.
+  * A ribbon bookmark marks where reading stopped.
+  * Drawn covers in six looks chosen by genre; the series shows on them.
+  * New app icon.
+
+ -- Alvaro Samudio <alvarosamudio@protonmail.com>  Thu, 24 Dec 2026 22:06:02 -0500
+
 dbooks (2026.12.05-2) unstable; urgency=medium
 
   * Modern finish for the bookcase: plain shelves in the white or black of
