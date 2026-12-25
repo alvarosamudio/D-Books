@@ -6,6 +6,10 @@
 
 <p align="center">Biblioteca y lector de libros para Deepin, hecho con Qt 6 y DTK 6.</p>
 
+<p align="center">
+  <a href="https://github.com/alvarosamudio/D-Books/actions/workflows/ci.yml"><img src="https://github.com/alvarosamudio/D-Books/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+</p>
+
 ## Qué hace
 
 - **Estantería** de madera (roble, nogal, cerezo, arce o ébano) o moderna, con los libros
@@ -35,6 +39,8 @@ cmake -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build -j$(nproc)
 ```
 
 - Paquete .deb: `dpkg-buildpackage -us -uc -b` (lo deja en la carpeta de arriba).
+- Cada push a `main` compila el .deb en GitHub Actions y publica una release con la
+  fecha como versión, con paquetes para amd64, arm64, riscv64 y loong64.
 - Traducciones: `translations/update.sh`.
 
 ## Licencia

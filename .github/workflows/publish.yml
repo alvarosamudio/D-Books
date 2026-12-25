@@ -1,0 +1,160 @@
+name: Build and publish .deb
+
+# Automatic release versioned by date (year.month.day, Panama time).
+# On every push to main the version of the day is computed; if the tag
+# v<year.month.day> does not exist yet, the .deb packages for every
+# architecture are built and the release is published. A second push on the
+# same day publishes nothing; to rebuild and update today's release, run the
+# workflow by hand.
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: publish-${{ github.repository }}
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      tag: ${{ steps.v.outputs.tag }}
+      release: ${{ steps.v.outputs.release }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Version from date (year.month.day)
+        id: v
+        run: |
+          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
+            tag="${GITHUB_REF_NAME}"
+            version="${tag#v}"
+            release=true
+          else
+            version=$(TZ=America/Panama date +%Y.%m.%d)
+            tag="v${version}"
+            if git rev-parse -q --verify "refs/tags/${tag}" >/dev/null; then
+              # Today's release exists: a normal push publishes nothing;
+              # a manual run rebuilds and updates that release.
+              if [ "${GITHUB_EVENT_NAME}" = "workflow_dispatch" ]; then release=true; else release=false; fi
+            else
+              release=true
+            fi
+          fi
+          echo "version=${version}" >> "$GITHUB_OUTPUT"
+          echo "tag=${tag}" >> "$GITHUB_OUTPUT"
+          echo "release=${release}" >> "$GITHUB_OUTPUT"
+          echo "Version: ${version} | tag: ${tag} | publish: ${release}"
+
+  build-deb:
+    needs: check
+    if: needs.check.outputs.release == 'true'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            platform: linux/amd64
+            base_image: linuxdeepin/deepin:crimson
+          - arch: arm64
+            platform: linux/arm64
+            base_image: linuxdeepin/deepin:crimson-arm64
+          - arch: riscv64
+            platform: linux/riscv64
+            base_image: linuxdeepin/deepin:crimson-riscv64
+          - arch: loong64
+            platform: linux/loong64
+            base_image: linuxdeepin/deepin:crimson-loong64
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0   # history and tags: the changelog lists the new commits
+
+      - name: Set package version (year.month.day)
+        run: sh .github/workflows/set-version.sh "${{ needs.check.outputs.version }}"
+
+      - name: Set up QEMU
+        if: matrix.arch != 'amd64'
+        uses: docker/setup-qemu-action@v4.2.0
+        with:
+          platforms: ${{ matrix.platform }}
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4.2.0
+
+      - name: Build Docker image and package .deb
+        run: |
+          mkdir -p dist
+          docker buildx build \
+            --platform ${{ matrix.platform }} \
+            --build-arg BASE_IMAGE=${{ matrix.base_image }} \
+            --output type=local,dest=dist \
+            --cache-from type=gha,scope=${{ matrix.arch }} \
+            --cache-to type=gha,mode=max,scope=${{ matrix.arch }} \
+            -t dbooks-builder:${{ matrix.arch }} \
+            -f .github/workflows/Dockerfile .
+
+      - name: Locate .deb
+        id: deb-info
+        run: |
+          deb_file=$(ls dist/*.deb | grep -v dbgsym | head -n 1)
+          echo "path=$deb_file" >> "$GITHUB_OUTPUT"
+          echo "name=${deb_file##*/}" >> "$GITHUB_OUTPUT"
+          echo "Found: ${deb_file##*/}"
+
+      - name: Upload .deb as artifact
+        uses: actions/upload-artifact@v7.0.1
+        with:
+          name: deb-${{ matrix.arch }}
+          path: ${{ steps.deb-info.outputs.path }}
+          if-no-files-found: error
+
+  release:
+    needs: [check, build-deb]
+    if: needs.check.outputs.release == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0   # history and tags: the notes list the new commits
+
+      - name: Set package version (year.month.day)
+        run: sh .github/workflows/set-version.sh "${{ needs.check.outputs.version }}"
+
+      - name: Download all .deb
+        uses: actions/download-artifact@v8
+        with:
+          pattern: deb-*
+          path: debs
+          merge-multiple: true
+
+      - name: Release notes from debian/changelog
+        run: |
+          # First changelog entry, without header or signature
+          awk 'NR==1{next} /^ -- /{exit} {print}' debian/changelog | sed 's/^  //' > notes.md
+          cat notes.md
+          ls -lh debs/
+
+      - name: Publish release
+        uses: softprops/action-gh-release@v3.0.2
+        with:
+          tag_name: ${{ needs.check.outputs.tag }}
+          target_commitish: ${{ github.sha }}
+          name: D-Books ${{ needs.check.outputs.tag }}
+          body_path: notes.md
+          generate_release_notes: true
+          files: debs/*
+          fail_on_unmatched_files: true
